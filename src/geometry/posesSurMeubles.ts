@@ -29,6 +29,8 @@ interface Posable {
   dos?: boolean;
   /** Il se fixe aussi au mur : le dos contre lui, à une hauteur choisie, il y reste. */
   auMur?: boolean;
+  /** Ailleurs que chez eux, il n'a rien à faire : le sol vaut mieux que la table du repas. */
+  chezEuxSeuls?: boolean;
 }
 const TABLE_A_MANGER = /^(table(Repas|Ronde|Ovale|Extensible|Treteaux|Croisee|Metal|Cannelee|Marbre|Haute)|ilotRepas)/;
 const TABLE_BASSE = /^(tableBasse|tablesGigognes)/;
@@ -49,8 +51,9 @@ const POSABLES: Record<string, Posable> = {
   machineCafe: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
   bouilloire: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
   grillePain: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
-  tvPied: { chez: [MEUBLE_TV, BUFFET] },
-  barreDeSon: { chez: [MEUBLE_TV, BUFFET], auMur: true },
+  // Au fond : au milieu, la télé ne laissait pas dix centimètres à sa barre de son.
+  tvPied: { chez: [MEUBLE_TV, BUFFET], dos: true },
+  barreDeSon: { chez: [MEUBLE_TV, BUFFET], auMur: true, chezEuxSeuls: true },
   enceinte: { chez: [/^(buffet|commode|casiers)/, MEUBLE_TV, BUREAU, BUFFET], dos: true },
   vaseFleurs: { chez: [TABLE_A_MANGER, BUFFET, TABLE_BASSE] },
   petitePlante: { chez: [BUFFET, MEUBLE_TV, BUREAU, TABLE_BASSE, CHEVET] },
@@ -426,7 +429,7 @@ export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly 
   const quoi = POSABLES[o.modele ?? ''];
   if (!quoi) return null;
   const choix = duLieu
-    .filter(peutPorter)
+    .filter((m) => peutPorter(m) && (!quoi.chezEuxSeuls || rangDe(quoi, m) >= 0))
     .map((m) => {
       const k = rangDe(quoi, m);
       const la = posesSur(m, duLieu, sol);
