@@ -130,6 +130,12 @@ export interface WallSeg {
    */
   confidence?: string;
   /**
+   * LA COTE TAPÉE sur ce mur relevé (m). Un deuxième scan de la pièce la cite
+   * (voir `memePieceScannee`) : le mur d'en face a changé d'autant, mais
+   * personne ne l'a tapé. Ne vaut que tant que le mur la mesure encore.
+   */
+  coteTapee?: number;
+  /**
    * LE MODÈLE CHOISI AU CATALOGUE — porte vitrée, coulissante, hublot… Absent :
    * une menuiserie scannée, dont le modèle se lit à ses cotes (`modeleDe`).
    */

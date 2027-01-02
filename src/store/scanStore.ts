@@ -288,6 +288,7 @@ import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchen
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, ceQuiNeTientPlus, estUnBalcon } from '../geometry/gardecorps';
+import { baiesNeuves, memePieceScannee, meublesNeufs } from '../geometry/memePieceScannee';
 import { fauxPlafondsGardes, hauteurPropre, meublesSousLePlafond, mursSousLePlafond, rangerSousLePlafond } from '../geometry/sousLePlafond';
 import { ceQuiManque, coinsSurLesMurs, estACote, repasseSurLui } from '../geometry/surLeMur';
 import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
@@ -6342,6 +6343,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       direLesMalMis(assis.malMis);
       const visee = coteVisee as { fixe: Pt; but: Pt; tapee: number } | null;
       if (visee) coteManquee = !tenirLaCote(args[0] as string, visee);
+      if (visee && !coteManquee && !essaiABlanc && duReleve(args[0] as string)) {
+        setVrai({ walls: getVrai().walls.map((w) => (w.id === args[0] ? { ...w, coteTapee: visee.tapee } : w)) });
+      }
       if (resteSurPlace.length > 0) direQuiCede(depart, getVrai(), resteSurPlace);
     };
   const tenirLaCote = (id: string, visee: NonNullable<typeof coteVisee>) => direEnDeux(id, visee) || coteEstLa(id, visee.tapee);
@@ -8667,6 +8671,65 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           objects: [...rendu.objects, ...st.objects.filter((o) => !meubles.has(o.id) && duReleve(o.id)).map((o) => ({ ...o, transform: o.transform.map((v, i) => (i === 12 ? v - suite.x : i === 14 ? v - suite.z : v)) }))],
         },
       },
+    });
+    return true;
+  };
+
+  /**
+   * LA MÊME PIÈCE, RESCANNÉE APRÈS UNE COTE TAPÉE (voir `memePieceScannee`).
+   * Le plan reste tel quel ; ce que ce scan voit de neuf s'ajoute, et l'écart
+   * se dit, avec de quoi prendre la mesure du scan. Faux : ce n'est pas ce cas.
+   */
+  const garderMesCotes = (livre: ScanResult, seul: ScanResult, rendu: PlanRendu, cale: Cale, n: number, jeu: Pick<ScanState, 'walls' | 'openings' | 'objects' | 'rooms'>): boolean => {
+    const auPlan = <W extends WallSeg>(w: W): W => ({ ...w, a: versLePlan(w.a, cale), b: versLePlan(w.b, cale), ...(n === NIVEAU_RDC ? {} : { niveau: n }) });
+    const surfaces = (seul.surfaces ?? []).map((x) => auPlan(toSegment(x)));
+    const venu = releveSoude(surfaces.filter((w) => w.type === 'wall'), surfaces.filter((w) => w.type !== 'wall'));
+    const parts = roomParts(jeu.walls, jeu.rooms).filter((p) => p.surface);
+    const meme = memePieceScannee(rendu, jeu, venu, cale, (w) => longueurCotee(jeu.walls, w, parts));
+    if (!meme) return false;
+    const st = get();
+    const baies = baiesNeuves(rendu, jeu, venu.openings, cale);
+    const venus = (seul.objects ?? []).map((o) => {
+      const t = [...o.transform];
+      for (const k of [0, 4, 8]) {
+        const axe = versLePlan({ x: t[k], z: t[k + 2] }, { dx: 0, dz: 0, angle: cale.angle });
+        [t[k], t[k + 2]] = [axe.x, axe.z];
+      }
+      const p = versLePlan({ x: t[12], z: t[14] }, cale);
+      [t[12], t[14]] = [p.x, p.z];
+      const chez = parts.find((x) => pointInPolygon(p, x.surface!.pts));
+      return { ...o, transform: t, roomId: chez?.roomId };
+    });
+    const neufs = meublesNeufs(rendu, jeu.objects, venus.filter((o) => o.roomId && meme.tours.some((c) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, c))), cale);
+    const ranges = neufs.length === 0 ? [] : deciderLesMeubles(alignerLesMeubles(calerLesMeubles(orienterLesSieges(rangerLeReleve(reunirLesCanapesDAngle(sansMeublesEnDouble(neufs)), jeu.walls), jeu.walls), jeu.walls), jeu.walls), jeu.walls, jeu.rooms);
+    if (baies.length + ranges.length > 0) pushHistory('completerReleve');
+    const pn = st.passagesNatifs!;
+    set({
+      ...(baies.length > 0 ? { openings: [...st.openings, ...baies] } : {}),
+      ...(ranges.length > 0 ? { objects: [...st.objects, ...ranges] } : {}),
+      passagesNatifs: {
+        ...pn,
+        ...(livre.trajet ? { trajet: livre.trajet.length } : {}),
+        meubles: meublesLivres(livre, livre),
+        rendu: { ...rendu, openings: [...rendu.openings, ...baies], objects: [...rendu.objects, ...ranges] },
+      },
+      processing: false,
+      scanning: false,
+      screen: 'result',
+      dirty: true,
+    });
+    const mur = meme.ecart && jeu.walls.find((w) => w.id === meme.ecart!.id);
+    if (!meme.ecart || !mur) {
+      astuce('Pièce déjà au plan : vos cotes sont gardées.', { icone: 'cotes', famille: 'historique' });
+      return true;
+    }
+    const tapee = longueurCotee(jeu.walls, mur, parts);
+    const lue = tapee - meme.ecart.de;
+    const m = (x: number) => x.toFixed(2).replace('.', ',');
+    astuce(`Votre cote de ${m(tapee)}\u00a0m est gardée. Le scan lit ${m(lue)}\u00a0m.`, {
+      icone: 'cotes',
+      famille: 'historique',
+      action: { label: `Prendre ${m(lue)}`, faire: () => get().setWallLength(mur.id, lue, { auNu: !!mur.auNu }) },
     });
     return true;
   };
@@ -14229,6 +14292,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         décoration des pièces plus bas.
       */
       const rendu = cale?.rendu;
+      // La même pièce rescannée après une cote tapée : la cote tient, et rien ne se pose en double.
+      if (rendu && mursDeplaces(rendu, jeu.walls, repere) && garderMesCotes(livre, dernierScan(r, meublesConnus(su)), rendu, repere, n, jeu)) {
+        dire('reunie', 'corrige');
+        get().ecrireBrouillon();
+        return;
+      }
       const bruts = sansBruts();
       const walls = devinerLesNatures(
         mursRetouches(
