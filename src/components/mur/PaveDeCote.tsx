@@ -24,14 +24,17 @@ export function PaveDeCote({
   actuelle,
   bas,
   essayer,
+  saisie,
   onFini,
 }: {
   titre: string;
   /** « 1,50 m » : ce que mesure la distance, avant qu'on tape. */
   actuelle: string;
   bas: number;
-  /** Place l'objet, ou rend pourquoi il ne bouge pas : « 2,10 m au plus ». */
-  essayer: (v: number) => string | null;
+  /** Place l'objet, ou le rend à sa place et dit pourquoi : « 2,10 m au plus ». `null` : plus rien d'écrit. */
+  essayer: (v: number | null) => string | null;
+  /** De quoi placer ce qui vient d'être tapé, quand on sort sans « OK ». */
+  saisie: React.MutableRefObject<(() => void) | null>;
   onFini: () => void;
 }) {
   const s = getStyles(useTheme());
@@ -44,10 +47,10 @@ export function PaveDeCote({
   };
   useEffect(() => arreter, []);
 
-  const appliquer = (t: string): boolean => {
-    // « 1, » n'est pas encore une distance.
-    const v = t === '' || t.endsWith(',') ? null : lireCentimetres(t, { zero: true, seuilMetres: 10 });
-    if (v === null) return t === '';
+  /** `fini` : on sort ; « 1, » est alors une distance. Pendant qu'on tape, on attend la suite. */
+  const appliquer = (t: string, fini = false): boolean => {
+    if (t.endsWith(',') && !fini) return false;
+    const v = t === '' ? null : lireCentimetres(t.endsWith(',') ? `${t}0` : t, { zero: true, seuilMetres: 10 });
     const non = essayer(v);
     setRefus(non);
     if (non) {
@@ -56,13 +59,26 @@ export function PaveDeCote({
     }
     return non === null;
   };
+  useEffect(() => {
+    saisie.current = () => {
+      if (!attente.current) return;
+      arreter();
+      appliquer(texte, true);
+    };
+    return () => {
+      saisie.current = null;
+    };
+  });
   const taper = (k: string) => {
     haptic('leger');
     arreter();
     const t = k === '⌫' ? texte.slice(0, -1) : k === ',' ? (texte.includes(',') ? texte : `${texte || '0'},`) : texte.length < 5 ? texte + k : texte;
     setTexte(t);
     setRefus(null);
-    attente.current = setTimeout(() => appliquer(t), PAUSE);
+    attente.current = setTimeout(() => {
+      attente.current = null;
+      appliquer(t);
+    }, PAUSE);
   };
   const unite = texte.includes(',') ? ' m' : ' cm';
   return (
@@ -81,8 +97,8 @@ export function PaveDeCote({
           accessibilityLabel="OK"
           onPress={() => {
             arreter();
-            // Le refus déjà lu, OK garde la dernière place possible.
-            if (refus || appliquer(texte)) onFini();
+            // Le refus déjà lu, OK garde la distance d'avant : l'objet y est revenu.
+            if (refus || appliquer(texte, true)) onFini();
           }}>
           <Text style={s.okTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>OK</Text>
         </Presse>
