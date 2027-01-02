@@ -1917,11 +1917,12 @@ describe('le trou laissé par le scan', () => {
     tree.root
       .findAll((n) => typeof n.props?.onPress === 'function')
       .find((n) =>
-        String(n.props.accessibilityLabel ?? '').startsWith('Combler'),
+        // Le trou laissé par un scan se montre en orange, avec son bouton « Fermer » ; « Combler » sert aux autres.
+        /^(Combler|Fermer la pièce)/.test(String(n.props.accessibilityLabel ?? '')),
       );
 
-  it('ne s’affiche pas en lecture', () => {
-    expect(pastille(monterTroue())).toBeUndefined();
+  it('se voit aussi en lecture, avec « Fermer » et non l’ancien « + »', () => {
+    expect(pastille(monterTroue())!.props.accessibilityLabel).toBe('Fermer la pièce');
   });
 
   it('paraît en édition, et referme le plan d’un appui', () => {
@@ -1932,8 +1933,9 @@ describe('le trou laissé par le scan', () => {
     });
     const cible = pastille(tree);
     expect(cible).toBeDefined();
-    // Le libellé dit la largeur du manque : on sait ce qu'on va poser.
-    expect(cible!.props.accessibilityLabel).toContain('90');
+    // Un seul bouton pour un seul endroit, et il dit ce qu'il fait.
+    expect(cible!.props.accessibilityLabel).toBe('Fermer la pièce');
+    expect(tree.root.findAll((n) => String(n.props?.accessibilityLabel ?? '').startsWith('Combler'))).toHaveLength(0);
     act(() => cible!.props.onPress());
     const st = useScanStore.getState();
     // Le mur tendu referme la pièce, qui se relit aussitôt (les morceaux
