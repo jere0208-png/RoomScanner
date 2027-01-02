@@ -134,6 +134,17 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **Essayé** : graines 417, 31337, 2027, 58, 90210, 7777, 161803 et 4242, 60 suites par plan, vertes.
 - **À voter** : « Cotes » rétrécit de 2 cm une pièce dont les voisines sont retenues. Aujourd'hui : chacune garde ses cotes, deux murs à 2 cm l'un de l'autre (le banc l'admet pour cette action seule). Sinon : la cloison bouge, et la voisine gagne 2 cm.
 
+### Votes du plan, où reprendre (`tour8/votes-plan`, 02/01/2027)
+Choix 93, 94, 95 et 101. Essayé au banc web, à vrais appuis, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. **La porte d'entrée** passe à la première pièce par où l'on entre (entrée, puis couloir, puis séjour) tant qu'on n'y a pas touché : `entreeACeder`. Glissée ou cotée, elle porte `deplacee` dans `baiesPosees` et ne bouge plus.
+2. **Une tuile touchée** essaie les pièces de passage, puis cuisine et divers, puis le reste (`chezQui`, dans `placeIci`) ; toilettes et salle d'eau commencent par l'entrée ou le couloir. Une place dont la porte donnerait dans un meuble coûte plus cher. Glissée au doigt, elle va où l'on veut.
+3. **Dans l'exemple et le T2**, les toilettes vont contre le séjour-cuisine : l'entrée n'a qu'un mur dehors, et la porte d'entrée l'occupe.
+4. **Un bout de mur isolé** allume la pastille seul ; jamais s'il tient par un bout, ni sans pièce, ni pendant le tracé (`seul`, dans `diagnostics`).
+5. **Une mesure tapée** se tient de trois façons, dans l'ordre (`Facon` : pousser, bloc, lacher), puis par l'autre côté si une pièce devient trop étroite. Aucune ne convient : rien ne bouge, et une phrase dit quoi faire. Un geste neuf passe par `sansRienDefaire`.
+6. **Toute pièce qui change de taille est nommée** (`taillesDesPieces`, seuil 0,05 m²) ; l'épreuve `voisinesnommees` compare les tailles avant et après, elle ne lit pas l'intention du code.
+7. **Reste** : quatre cas sur les plans d'épreuve où une pièce passe sous sa largeur utile faute d'autre issue (une salle de bains à 0,82 m quand la chambre du T3 tombe à 2,12). L'app le fait et nomme la pièce ; refuser serait un choix à voter.
+8. **Reste** : un second séjour touché dans le T3 ouvre derrière les meubles de la cuisine, seul pan de cinq mètres.
+
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
 - **Reste, du plus au moins grave** :
