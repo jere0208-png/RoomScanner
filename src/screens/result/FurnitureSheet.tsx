@@ -59,6 +59,7 @@ import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
+import { sansMotSeul } from '../../ui/mots';
 import { dureeDuMouvement, reduireLesAnimations } from '../../ui/useReduceMotion';
 import { fr } from './format';
 import { getStyles, largeurDeVignette } from './styles';
@@ -1134,7 +1135,7 @@ export function FurnitureSheet({
                   onIdees();
                 }}>
                 <SigneDesMeubles taille={28} couleur={teinte.bleuTexte} />
-                <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>Des idées pour toute la pièce</Text>
+                <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>{sansMotSeul('Des idées pour toute la pièce')}</Text>
               </Presse>
             ) : null}
             {/* « Sur mesure » se remplit au clavier : la recherche lui cède sa place. */}
@@ -1313,7 +1314,7 @@ export function FurnitureSheet({
                       </View>
                     ))}
                   </View>
-                  <Text style={[lampe.nom, { color: teinte.ink }]} maxFontSizeMultiplier={1.3}>{titreDesLampes(lampes)}</Text>
+                  <Text style={[lampe.nom, { color: teinte.ink }]} maxFontSizeMultiplier={1.3}>{sansMotSeul(titreDesLampes(lampes))}</Text>
                   <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>Choisir une lampe</Text>
                 </Presse>
               ) : null}
@@ -1378,7 +1379,7 @@ export function FurnitureSheet({
 const surMesure = StyleSheet.create({
   ouvrir: { paddingVertical: 8 },
   ouvrirTexte: { fontSize: 14, fontWeight: '600' },
-  idees: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, marginTop: 10 },
+  idees: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, marginTop: 10 },
   ideesMot: { flexShrink: 1, fontSize: 15, fontWeight: '700' },
   cadre: { borderRadius: 14, padding: 10, gap: 8, marginBottom: 6 },
   // La marge de la barre de recherche poussait « Poser » sous le clavier.

@@ -152,3 +152,11 @@ it.each([
   expect(titres.length).toBeGreaterThan(0);
   for (const t of titres) expect(t).toMatch(/numberOfLines=\{2\}|lu\(2\)/);
 });
+
+/** Aux gros caractères, à 393 : « murs. » restait seul à la ligne, et l'idée touchait les bords de son bouton. */
+it('dans « Meubler », les deux phrases qui vont à la ligne gardent deux mots en bas, et de l’air', () => {
+  const code = jest.requireActual<typeof import('fs')>('fs').readFileSync(`${__dirname}/../src/screens/result/FurnitureSheet.tsx`, 'utf8');
+  expect(code).toContain("{sansMotSeul('Des idées pour toute la pièce')}");
+  expect(code).toContain('{sansMotSeul(titreDesLampes(lampes))}');
+  expect(Number(code.match(/^ {2}idees: \{.*paddingVertical: (\d+)/m)?.[1])).toBeGreaterThanOrEqual(10);
+});
