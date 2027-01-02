@@ -94,7 +94,6 @@ export function cotesDuMur(o: {
 }): CoteAuMur[] {
   const g = o.grossi ?? 1;
   const h = Math.round(28 * g);
-  const occupe: Cadre[] = [o.objet, ...(o.prises ?? [])];
   const main: Cadre | null = o.doigt ? { x: o.doigt.x - DOIGT / 2, y: o.doigt.y - DOIGT / 2, w: DOIGT, h: DOIGT } : null;
   // La longueur en dernier : seule elle peut glisser le long de son trait sans se perdre.
   const ordre: CleDeDistance[] = ['sol', 'gauche', 'droite', 'longueur'];
@@ -115,55 +114,81 @@ export function cotesDuMur(o: {
     const [p, q] = [o.versLEcran(de), o.versLEcran(a)];
     return [{ d, p, q, rappel, trait: cadreDuTrait(p, q) }];
   });
-  return lignes.map(({ d, p, q, rappel, trait }) => {
-    const autres = lignes.filter((x) => x.d !== d).map((x) => x.trait);
-    const w = largeurDeCote(o.ecrire(d.valeur), g);
-    // Le mur déborde de l'écran : le chiffre se tient au milieu de ce qu'on VOIT de son trait.
-    const vu = (v: number) => Math.min(o.zone.x1, Math.max(o.zone.x0, v));
-    const [g0, g1] = [vu(p.sx), vu(q.sx)].sort((a, b) => a - b);
-    const [mx, my] = [(g0 + g1) / 2, (p.sy + q.sy) / 2];
-    const long = Math.hypot(q.sx - p.sx, q.sy - p.sy);
-    const essais: [number, number][] = [];
-    if (d.cle === 'sol') {
-      for (const t of long > h + 12 ? [0.5, 0.35, 0.65, 0.2, 0.8] : []) essais.push([p.sx + (q.sx - p.sx) * t, p.sy + (q.sy - p.sy) * t]);
-      for (const s of [-1, 1]) essais.push([mx + s * (w / 2 + 10), my]);
-      essais.push([mx, p.sy + h / 2 + 8]);
-    } else {
-      const e = h / 2 + 8;
-      // Sur son trait, comme la hauteur, dès qu'il en dépasse des deux côtés : on ne se demande plus à qui il est.
-      if (d.cle !== 'longueur' && g1 - g0 >= w + 8) essais.push([Math.min(Math.max(mx, o.zone.x0 + BORD + w / 2), o.zone.x1 - BORD - w / 2), my]);
-      for (const pas of [1, 2, 3, 4]) for (const s of [-1, 1]) essais.push([mx, my + s * (e + (pas - 1) * (h + 6))]);
-      // Collé au plafond, l'objet n'a de place que dessous : la longueur s'y lit.
-      if (d.cle === 'longueur') for (const s of [0, -1, 1]) essais.push([mx + s * (w / 2 + 10), o.objet.y + o.objet.h + e]);
-      // Son trait trop court entre l'objet et le bord : au-dessus ou au-dessous de l'objet, un fil les relie.
-      else for (const y of [o.objet.y - e, o.objet.y + o.objet.h + e]) for (const pas of [0, 1, 2]) essais.push([mx, y + (y < my ? -1 : 1) * pas * (h + 6)]);
-    }
-    let mieux: { c: Cadre; cout: number } | null = null;
-    for (let i = 0; i < essais.length; i++) {
-      const c: Cadre = {
-        x: Math.min(o.zone.x1 - BORD - w, Math.max(o.zone.x0 + BORD, essais[i][0] - w / 2)),
-        y: Math.min(o.zone.y1 - h - 4, Math.max(o.zone.y0 + 4, essais[i][1] - h / 2)),
-        w,
-        h,
-      };
-      let cout = i * 0.5;
-      // L'objet se voit toujours tout entier.
-      if (aire(c, o.objet) > 0) cout += 1000;
-      for (const x of occupe) cout += aire(c, x);
-      if (main) cout += 2 * aire(c, main);
-      const sien = ecart(c, trait);
-      for (const t of autres) {
-        cout += 0.5 * aire(c, t);
-        // Plus près du trait d'une autre distance, il se lisait pour elle (vote 51).
-        if (ecart(c, t) < sien + 1) cout += 120;
+  const placer = (rang: typeof lignes) => {
+    const occupe: Cadre[] = [o.objet, ...(o.prises ?? [])];
+    const ecrits: Cadre[] = [];
+    let total = 0;
+    let serre = false;
+    const cotes = rang.map(({ d, p, q, rappel, trait }): CoteAuMur => {
+      const autres = lignes.filter((x) => x.d !== d).map((x) => x.trait);
+      const w = largeurDeCote(o.ecrire(d.valeur), g);
+      // Le mur déborde de l'écran : le chiffre se tient au milieu de ce qu'on VOIT de son trait.
+      const vu = (v: number) => Math.min(o.zone.x1, Math.max(o.zone.x0, v));
+      const [g0, g1] = [vu(p.sx), vu(q.sx)].sort((a, b) => a - b);
+      const [mx, my] = [(g0 + g1) / 2, (p.sy + q.sy) / 2];
+      const long = Math.hypot(q.sx - p.sx, q.sy - p.sy);
+      const essais: [number, number][] = [];
+      if (d.cle === 'sol') {
+        for (const t of long > h + 12 ? [0.5, 0.35, 0.65, 0.2, 0.8] : []) essais.push([p.sx + (q.sx - p.sx) * t, p.sy + (q.sy - p.sy) * t]);
+        for (const s of [-1, 1]) essais.push([mx + s * (w / 2 + 10), my]);
+        essais.push([mx, p.sy + h / 2 + 8]);
+      } else {
+        const e = h / 2 + 8;
+        // Sur son trait, comme la hauteur, dès qu'il en dépasse des deux côtés : on ne se demande plus à qui il est.
+        if (d.cle !== 'longueur' && g1 - g0 >= w + 8) essais.push([Math.min(Math.max(mx, o.zone.x0 + BORD + w / 2), o.zone.x1 - BORD - w / 2), my]);
+        for (const pas of [1, 2, 3, 4]) for (const s of [-1, 1]) essais.push([mx, my + s * (e + (pas - 1) * (h + 6))]);
+        // Collé au plafond, l'objet n'a de place que dessous : la longueur s'y lit.
+        if (d.cle === 'longueur') for (const s of [0, -1, 1]) essais.push([mx + s * (w / 2 + 10), o.objet.y + o.objet.h + e]);
+        // Son trait trop court entre l'objet et le bord : au-dessus ou au-dessous de l'objet, un fil les relie.
+        else for (const y of [o.objet.y - e, o.objet.y + o.objet.h + e]) for (const pas of [0, 1, 2]) essais.push([mx, y + (y < my ? -1 : 1) * pas * (h + 6)]);
       }
-      if (sien > COLLE) cout += 60;
-      if (!mieux || cout < mieux.cout - 1e-6) mieux = { c, cout };
-    }
-    const etiquette = mieux!.c;
-    // Quatre points d'air entre deux étiquettes.
-    occupe.push({ x: etiquette.x - 4, y: etiquette.y - 4, w: w + 8, h: h + 8 });
-    const loin = ecart(etiquette, trait) > COLLE || autres.some((t) => ecart(etiquette, t) < ecart(etiquette, trait));
-    return { cle: d.cle, valeur: d.valeur, de: p, a: q, rappel, fil: loin ? filVers(etiquette, { sx: mx, sy: my }) : undefined, etiquette };
-  });
+      const proches = essais.length;
+      let mieux: { c: Cadre; cout: number } | null = null;
+      for (let i = 0; i < essais.length; i++) {
+        const c: Cadre = {
+          x: Math.min(o.zone.x1 - BORD - w, Math.max(o.zone.x0 + BORD, essais[i][0] - w / 2)),
+          y: Math.min(o.zone.y1 - h - 4, Math.max(o.zone.y0 + 4, essais[i][1] - h / 2)),
+          w,
+          h,
+        };
+        let cout = i * 0.5;
+        // L'objet se voit toujours tout entier.
+        if (aire(c, o.objet) > 0) cout += 1000;
+        for (const x of occupe) cout += aire(c, x);
+        // Deux chiffres l'un sur l'autre ne se lisent plus ni l'un ni l'autre (meuble haut doublé, près du coin).
+        if (ecrits.some((x) => aire(c, x) > 0)) cout += 500;
+        if (main) cout += 2 * aire(c, main);
+        const sien = ecart(c, trait);
+        for (const t of autres) {
+          cout += 0.5 * aire(c, t);
+          // Plus près du trait d'une autre distance, il se lisait pour elle (vote 51).
+          if (ecart(c, t) < sien + 1) cout += 120;
+        }
+        if (sien > COLLE) cout += 60;
+        if (!mieux || cout < mieux.cout - 1e-6) mieux = { c, cout };
+        // Rien de libre à portée de son trait : la place la plus proche au-dessus ou au-dessous de l'objet, un fil la ramène.
+        if (i === proches - 1 && mieux.cout >= 500) {
+          serre = true;
+          const e = h / 2 + 8;
+          const rangs = [0, 1, 2].flatMap((k) => [o.objet.y - e - k * (h + 6), o.objet.y + o.objet.h + e + k * (h + 6)]);
+          const colonnes = Array.from({ length: 17 }, (_, k) => mx + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 20);
+          essais.push(...rangs.flatMap((y) => colonnes.map((x): [number, number] => [x, y])).sort((u, v) => Math.hypot(u[0] - mx, u[1] - my) - Math.hypot(v[0] - mx, v[1] - my)));
+        }
+      }
+      const etiquette = mieux!.c;
+      total += mieux!.cout;
+      // Quatre points d'air entre deux étiquettes.
+      const air = { x: etiquette.x - 4, y: etiquette.y - 4, w: w + 8, h: h + 8 };
+      occupe.push(air);
+      ecrits.push(air);
+      const loin = ecart(etiquette, trait) > COLLE || autres.some((t) => ecart(etiquette, t) < ecart(etiquette, trait));
+      return { cle: d.cle, valeur: d.valeur, de: p, a: q, rappel, fil: loin ? filVers(etiquette, { sx: mx, sy: my }) : undefined, etiquette };
+    });
+    return { cotes, total, serre };
+  };
+  const plan = placer(lignes);
+  if (!plan.serre) return plan.cotes;
+  // À l'étroit, la longueur servie la dernière partait loin de l'objet, et son fil croisait les autres : elle choisit d'abord.
+  const autre = placer([...lignes].sort((a, b) => Number(b.d.cle === 'longueur') - Number(a.d.cle === 'longueur')));
+  return autre.total < plan.total ? autre.cotes.sort((a, b) => ordre.indexOf(a.cle) - ordre.indexOf(b.cle)) : plan.cotes;
 }

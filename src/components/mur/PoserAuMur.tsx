@@ -25,6 +25,7 @@ import { laTeinteSeVoit } from '../../geometry/modeles3d';
 import { projeterParLaCamera } from '../../geometry/maquette3d';
 import {
   baieSous,
+  cacheSonMur,
   distancesDuMur,
   ecrireUneDistance,
   faceDePose,
@@ -483,7 +484,9 @@ export function PoserAuMur({
       x: p0?.x ?? (fenetre ? (fenetre.x0 + fenetre.x1) / 2 : ici.current?.x ?? centre),
       y: p0 && item.category === avant?.category ? p0.y : item.base ?? 0,
     };
-    if (item.key === ARTICLE) return composerIci(DEPART, { x: voulu.x, y: p0 ? p0.y + p0.h / 2 : MILIEU }, rep, partent, []);
+    // Un objet neuf se pose où on le verra ; celui qu'on remplace garde sa place.
+    const visible = avant || vaDevantLaFenetre(item.key) ? rep : cacheSonMur(rep);
+    if (item.key === ARTICLE) return composerIci(DEPART, { x: voulu.x, y: p0 ? p0.y + p0.h / 2 : MILIEU }, visible, partent, []);
     const b = bornesDeLargeur(item.key);
     // L'étagère qui portait une lampe se change contre une étagère au dessus libre : garnie, elle la mettrait par terre.
     const porte = avant ? chargeDe(avant) : undefined;
@@ -491,9 +494,10 @@ export function PoserAuMur({
     const c = { w: item.w, h: libre?.height ?? item.h, d: libre?.depth ?? item.d };
     // Ce qu'elle portait se retrouve sur son nouveau dessus.
     const charge = porte && { de: porte.de, boites: porte.boites.map((x) => ({ ...x, y: x.y + c.h - porte.de.h })) };
-    const aPlace = premierePlace(face, c, voulu, rep, b ?? undefined, charge);
+    const enVue = visible === rep ? null : premierePlace(face, c, voulu, visible, b ?? undefined);
+    const aPlace = enVue?.pose ? enVue : premierePlace(face, c, voulu, rep, b ?? undefined, charge);
     // Pas la place pour les deux : l'article choisi passe d'abord.
-    const r = aPlace.pose && !aPlace.raccourcie ? aPlace : premierePlace(face, c, voulu, rep, b ?? undefined);
+    const r = aPlace.pose && (!aPlace.raccourcie || aPlace === enVue) ? aPlace : premierePlace(face, c, voulu, rep, b ?? undefined);
     if (!r.pose) {
       haptic('alerte');
       dire(r.libre > 0.05 ? `Place libre : ${ecartEnClair(r.libre)}. ${item.label} : ${ecartEnClair(item.w)}.` : 'Plus de place sur ce mur.');
@@ -726,7 +730,8 @@ export function PoserAuMur({
     const loge = rect.x >= 24 && rect.x + rect.w <= layout.w - 24;
     if (!ouvert.pres || !loge) onCadrer({ x: pose.x, w: pose.w }, fondre);
   };
-  const place = vif ? 'au doigt' : pose ? [objet!.id, pose.x, pose.w].join() : 'rien';
+  // Une distance qu'on écrit déplace l'objet sans la main : la vue le suit, il sortait de l'écran pendant qu'on tapait.
+  const place = vif && !cote ? 'au doigt' : pose ? [objet!.id, pose.x, pose.w].join() : 'rien';
   const arrivee = useRef(false);
   useEffect(() => {
     if (place !== 'au doigt' && arrivee.current) versLui.current();

@@ -858,3 +858,10 @@ Le logement pièce par pièce, après le juge, 02/01/2027 (`tour8/scan-reconnait
 3. `SuiteDuMonde` (Swift pur) se déroule sous Linux ; `GuetDuMonde`, qui lit la caméra, seulement sur l'iPhone. Ses seuils (10 cm, 6°, trois secondes sans image ; un trou plus court lève un doute que le plan tranche) sont supposés : `raccord.origine` au diagnostic, et ses `faits` datés, diront s'ils sont trop sévères.
 4. Un mur corrigé au mètre avant la pièce suivante : le plan ne bouge pas, la pièce neuve s'accroche au mur corrigé (`poserContreLeMurCorrige`) ; au moindre mur qui bougerait, à côté.
 5. Une pièce de cinq mètres carrés réunie peut lire 5 à 8 % de trop : la cloison passe au milieu de ses deux faces.
+
+Finir de décorer, 02/01/2027 (`tour8/decorer-fin`). Essayé au banc web, à vrais appuis, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. « D'origine » montre la couleur du modèle : `couleurDOrigine` le construit deux fois, nu puis teint, et garde la couleur qui perd le plus de surface. Tout nouvel écran qui teint un meuble passe par `teintesDuMeuble`, jamais par `TEINTES_MEUBLES` seul.
+2. `TEINTES_MEUBLES` reste la liste des choix : on y compare les clés, le gris de « D'origine » n'y est qu'un repli.
+3. « Décorer » rouvert après un détour (`reprise`) garde son onglet et montre l'objet qu'on avait en main (`posee`). Une ouverture neuve repart des murs.
+4. Face au mur, deux chiffres ne se couvrent jamais (`chiffresquisecouvrent`). À l'étroit, la longueur choisit sa place en premier.
+5. Un objet neuf ne se propose pas derrière une armoire décollée du mur (`cacheSonMur`) ; le doigt, lui, peut l'y glisser.

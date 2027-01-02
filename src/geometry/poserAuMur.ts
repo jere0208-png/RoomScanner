@@ -329,6 +329,14 @@ const JEU = 0.002;
 export const obstaclesPour = (reperes: Repere[], profondeur: number, sauf?: string): Repere[] =>
   reperes.filter((r) => r.id !== sauf && r.z0 < profondeur - JEU && r.z1 > JEU);
 
+/**
+ * UNE ARMOIRE À VINGT CENTIMÈTRES DU MUR laisse passer un tableau derrière elle : il y entre, et
+ * personne ne le voit. Pour la place qu'on PROPOSE, ce qui est haut et juste devant occupe son
+ * pan de mur ; le doigt, lui, y va s'il veut.
+ */
+export const cacheSonMur = (reperes: Repere[]): Repere[] =>
+  reperes.map((r) => (r.genre === 'meuble' && r.y0 < 0.3 && r.y1 > 1.5 && r.z0 > 0 && r.z0 < 0.6 ? { ...r, z0: 0 } : r));
+
 // ---------------------------------------------------------------- la place
 
 export interface Cotes {
