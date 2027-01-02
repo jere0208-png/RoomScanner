@@ -282,6 +282,8 @@ export const murEnDeux = (longueur: number): string =>
   `${longueur.toFixed(2).replace('.', ',')}\u00A0m en tout : une cloison coupe ce mur en deux.`;
 /** Bougé jusque-là, il ouvrirait une pièce ou écraserait un mur. */
 export const MUR_RESTE = 'Mur laissé où il était : là-bas, une pièce voisine s’ouvrirait.';
+/** Tiré trop loin : il s'est arrêté avant. */
+export const murArrete = (baies: boolean): string => `Mur arrêté là : plus loin, ${baies ? 'ses portes et fenêtres n’y tiendraient plus' : 'une pièce n’aurait plus sa place'}.`;
 /** Même réduites, les ouvertures de ce mur n'y tiendraient plus : rien n'a bougé. */
 export const BAIES_A_L_ETROIT = 'Rien n’a bougé : trop court pour les portes et fenêtres de ce mur.';
 /** Le mur raccourci, l'app a rapproché ses ouvertures, ou les a réduites : on le dit, elles se reprennent au doigt. */

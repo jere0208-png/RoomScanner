@@ -276,7 +276,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { BAIES_A_L_ETROIT, balconQuiCede, motDesBaiesPoussees, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, porteQuiPasse, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
+import { BAIES_A_L_ETROIT, murArrete, balconQuiCede, motDesBaiesPoussees, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, porteQuiPasse, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -2891,6 +2891,10 @@ const demiEmprise = (o: ObjectData, k: Axe): number => {
 };
 /** Tenue au doigt, une pièce s'aimante au mur dont elle est à moins d'un mètre. */
 const PORTEE_DE_LA_PIECE = 1;
+/** Un mur qu'on tire au doigt s'aligne sur un autre, à moins de (m). */
+const APLOMB = 0.1;
+/** Jusqu'où chaque mur peut aller, appris en le tirant ; le plan écrit, tout est à rapprendre. */
+const limites = new WeakMap<WallSeg[], Map<string, { ok: number; ko: number; baies: boolean }>>();
 /** Un placard, un balcon lâché à moins de tant d'un mur va s'y accrocher (m) : au milieu du vide, il ne sert à rien. */
 const LARGE_DE_L_ANNEXE = 2;
 /** La plus grande cote qu'un mur puisse recevoir. Voir `setWallLength`. */
@@ -4871,6 +4875,11 @@ export interface ScanState {
    */
   redetectRooms: (niveau?: number) => void;
   /**
+   * LE BOUT D'UN MUR TIRÉ AU DOIGT, à l'endroit `p` : de côté, le mur glisse, parallèle à lui-même ; dans son
+   * sens, c'est le mur qu'il touche qui avance. Jamais plié. `vuDe` : la pièce d'où on le tient.
+   */
+  tirerLeBout: (id: string, end: 'a' | 'b', p: Pt, vuDe?: string | null) => void;
+  /**
    * LE COIN LÂCHÉ — comme `moveWallPoint`, puis la pièce qu'il vient de
    * fermer (ou de couper en deux) naît, dans la même annulation. Pas pendant
    * le glissé : une pièce clignoterait sous le doigt. Et seulement quand un
@@ -6429,7 +6438,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (visee) coteManquee = !tenirLaCote(args[0] as string, visee);
       if (resteSurPlace.length > 0) direQuiCede(depart, getVrai(), resteSurPlace);
     };
-  /** Le mur raccourci ne loge plus ses ouvertures, même réduites. Un geste qui a d'autres façons de faire les essaie (`sansRienDefaire`). */
+  /** Le mur raccourci ne loge plus ses ouvertures, même réduites. Un geste qui a d'autres façons de faire les essaie (`sansRienDefaire`, `tirerLeBout`). */
   let baiesALEtroit = false;
   let autreFacon = 0;
   /** Le plan d'avant, et les points de reprise posés depuis : rien n'a eu lieu. */
@@ -15621,6 +15630,122 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       get().moveWallPoint(id, end, p);
       if (closes() > avant) redetecterUnNiveau(n, false);
     }),
+
+    /*
+      TIRER LE BOUT D'UN MUR — constat du 02/01/2027, entre le séjour et la chambre : tirée
+      de côté, la poignée ne faisait rien et ne disait rien ; tirée de soixante centimètres
+      vers le bas, elle pliait la façade en V, ses fenêtres avec. Elle ne menait que le
+      SOMMET, et un sommet où trois murs se rencontrent ne bouge pas sans en plier un.
+
+      Ce que l'œil attend, c'est un mur qui glisse. Un mur de biais garde donc son biais :
+      on l'incline par sa poignée de rotation. Le bout d'un mur seul, d'un retour, d'un mur
+      détaché se tire comme avant : il ne borde rien.
+    */
+    tirerLeBout: (id, end, p, vuDe) => {
+      const st = get();
+      const w = st.walls.find((x) => x.id === id);
+      if (!w || !sontFinis(p?.x, p?.z)) return;
+      const n = niveauDe(w);
+      const jeu = jeuDuNiveau(st, n);
+      const coin = w[end];
+      const unite = (v: WallSeg): Pt => {
+        const l = segLength(v) || 1;
+        return { x: (v.b.x - v.a.x) / l, z: (v.b.z - v.a.z) / l };
+      };
+      const croix = (a: Pt, b: Pt) => a.x * b.z - a.z * b.x;
+      const u = unite(w);
+      const pieces = piecesSansNom(jeu.walls, jeu.rooms);
+      const borde = (v: WallSeg) => pieces.some((r) => r.walls.some((x) => x.id === v.id));
+      const ici = jeu.walls.filter((v) => v.id !== id && v.type === 'wall' && !v.libre && !v.nonSeparateur && segLength(v) > 0.02 && pointOnSeg(coin, v.a, v.b).dist < 0.05);
+      const autre = ici.filter((v) => borde(v) && Math.abs(croix(u, unite(v))) > 0.35).sort((v, x) => Math.abs(croix(u, unite(x))) - Math.abs(croix(u, unite(v))))[0];
+      if (w.libre || w.nonSeparateur || !borde(w) || !autre) {
+        // Un mur de plusieurs traits s’allonge sans se plier là où la pièce d'à côté s'accroche.
+        const entier = !w.libre && (murEntier(jeu.walls, roomParts(jeu.walls, jeu.rooms), id, vuDe)?.ids.length ?? 1) > 1;
+        const t = (p.x - coin.x) * u.x + (p.z - coin.z) * u.z;
+        const la = entier ? { x: coin.x + u.x * t, z: coin.z + u.z * t } : p;
+        if (essaiABlanc) st.moveWallPoint(id, end, la);
+        else st.poserLeCoin(id, end, la);
+        return;
+      }
+      const uA = unite(autre);
+      const d = { x: p.x - coin.x, z: p.z - coin.z };
+      const det = croix(u, uA);
+      // Où va le croisement, le long de l'un et le long de l'autre.
+      let [long, cote] = [croix(d, uA) / det, croix(u, d) / det];
+      // Un mur qui continue au-delà du croisement : un T, une croix. On n'y mène qu'un mur à la fois.
+      const traverse = (v: WallSeg) => [-1, 1].every((s) => [v, ...ici, w].some((x) => Math.abs(croix(unite(x), unite(v))) < 0.05 && [x.a, x.b].some((q) => s * ((q.x - coin.x) * unite(v).x + (q.z - coin.z) * unite(v).z) > 0.05)));
+      const seuil = traverse(w) || traverse(autre) ? Infinity : Math.max(0.12, 0.27 * Math.max(Math.abs(long), Math.abs(cote)));
+      if (Math.abs(long) < Math.abs(cote)) long = Math.abs(long) < seuil ? 0 : long;
+      else cote = Math.abs(cote) < seuil ? 0 : cote;
+      /** À l'aplomb d'un mur parallèle, il s'y aligne ; sinon, au centimètre. */
+      const cale = (mur: WallSeg, pas: number, le: Pt): number => {
+        const v = unite(mur);
+        const k = croix(v, le);
+        const la = jeu.walls
+          .filter((x) => x.type === 'wall' && segLength(x) > 0.3 && Math.abs(croix(unite(x), v)) < 0.01)
+          .map((x) => croix(v, { x: x.a.x - mur.a.x, z: x.a.z - mur.a.z }) / k)
+          .filter((t) => Math.abs(t) > 0.05 && Math.abs(t - pas) < APLOMB)
+          .sort((s, t) => Math.abs(s - pas) - Math.abs(t - pas))[0];
+        return la ?? Math.round(pas * 100) / 100;
+      };
+      const voulus = [
+        { mur: autre, pas: long && cale(autre, long, u), le: u },
+        { mur: w, pas: cote && cale(w, cote, uA), le: uA },
+      ]
+        .filter((x) => Math.abs(x.pas) >= 0.03)
+        .sort((x, y) => Math.abs(y.pas) - Math.abs(x.pas));
+      if (voulus.length === 0) return;
+      const pousser = (mur: WallSeg, pas: number, le: Pt) =>
+        get().bougerLeMur(mur.id, le.x * pas, le.z * pas, mur === w || st.rooms.find((r) => r.id === vuDe)?.wallIds?.includes(mur.id) ? vuDe : null);
+      /*
+        AUSSI LOIN QU'IL LE PEUT : au-delà, une pièce s'ouvrirait, une porte ne tiendrait
+        plus. Le geste est essayé à blanc ; ce qu'on a appris à une image sert aux suivantes.
+      */
+      const connues = limites.get(st.walls) ?? new Map<string, { ok: number; ko: number; baies: boolean }>();
+      limites.set(st.walls, connues);
+      const faits: { mur: WallSeg; pas: number; le: Pt }[] = [];
+      const avant = taillesDe(jeu);
+      let [arrete, baies] = [false, false];
+      const decider = () => {
+        for (const { mur, pas, le } of voulus) {
+          const cle = `${mur.id}:${Math.sign(pas)}:${vuDe ?? ''}:${faits.map((f) => `${f.mur.id}=${f.pas}`).join()}`;
+          const su = connues.get(cle) ?? { ok: 0, ko: Infinity, baies: false };
+          connues.set(cle, su);
+          const { walls, rooms, openings, objects, fixtures } = get();
+          const rendre = () => set({ walls, rooms, openings, objects, fixtures });
+          const tient = (t: number) => {
+            rendre();
+            pousser(mur, Math.sign(pas) * t, le);
+            const la = get();
+            const { grave, portes, vides } = ceQuiSeDefait(st, la, n);
+            const bon = la.walls !== walls && !baiesALEtroit && fermees(la) >= fermees(st) && enLAir(la) <= enLAir(st) && !grave && !portes && vides.length === 0 && !uneTropEtroite(avant, taillesDe(jeuDuNiveau(la, n)));
+            if (bon) su.ok = Math.max(su.ok, t);
+            else if (t < su.ko) [su.ko, su.baies] = [t, baiesALEtroit];
+            return bon;
+          };
+          const voulu = Math.abs(pas);
+          let fait = voulu < su.ko && tient(voulu) ? voulu : 0;
+          if (!fait) {
+            while (Math.min(su.ko, voulu) - su.ok > 0.02) tient(Math.round((su.ok + Math.min(su.ko, voulu)) * 50) / 100);
+            fait = su.ok >= 0.03 && tient(su.ok) ? su.ok : 0;
+            arrete = true;
+            baies ||= su.baies;
+          }
+          if (fait) faits.push({ mur, pas: Math.sign(pas) * fait, le });
+          else rendre();
+        }
+      };
+      if (essaiABlanc) {
+        decider();
+        return;
+      }
+      simuler(decider);
+      const dejaDit = motsDuGeste();
+      faits.forEach((f, i) => (i === 0 ? pousser(f.mur, f.pas, f.le) : dansLeMemeGeste(() => pousser(f.mur, f.pas, f.le))));
+      if (!arrete) return;
+      const suite = motsDuGeste() === dejaDit ? '' : motsDuGeste()?.texte;
+      astuce(faits.length === 0 ? (baies ? BAIES_A_L_ETROIT : MUR_RESTE) : [murArrete(baies), suite].filter(Boolean).join(' '), { icone: 'murs', famille: 'historique' });
+    },
 
     detacherMur: (id) => {
       const st = get();

@@ -8616,13 +8616,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const w = murTenu?.mur ?? walls.find((x) => x.id === selectedWallId);
               if (!w) return null;
               return (['a', 'b'] as const).map((end) => {
-                // Le bout d'un mur de plusieurs traits est celui du dernier : tiré, il l'allonge sans le plier là où la pièce d'à côté s'accroche.
+                // Le bout d'un mur de plusieurs traits est celui du dernier.
                 const m = murTenu && murTenu.ids.length > 1 ? murTenu.morceaux[end === 'a' ? 0 : murTenu.morceaux.length - 1] : null;
-                const bout = m ? { wallId: m.id, end: (m.sens > 0) === (end === 'a') ? ('a' as const) : ('b' as const), axe: { a: w.a, b: w.b } } : { wallId: w.id, end };
+                const bout = m ? { wallId: m.id, end: (m.sens > 0) === (end === 'a') ? ('a' as const) : ('b' as const) } : { wallId: w.id, end };
                 return (
                 <CornerHandle
                   key={`${w.id}:${end}`}
-                  corner={{ x: w[end].x, z: w[end].z, ...bout }}
+                  corner={{ x: w[end].x, z: w[end].z, ...bout, vuDe: murTenu?.piece }}
                   mapping={mapping}
                   onTap={() => onSelectWall(null)}
                 />
@@ -10865,8 +10865,8 @@ function CornerHandle({
   mapping,
   onTap,
 }: {
-  /** `axe` : il ne va que le long de ce mur. */
-  corner: { x: number; z: number; wallId: string; end: 'a' | 'b'; axe?: { a: Pt; b: Pt } };
+  /** `vuDe` : la pièce d'où l'on tient ce mur. */
+  corner: { x: number; z: number; wallId: string; end: 'a' | 'b'; vuDe?: string | null };
   mapping: EffMapping;
   /** Un appui sans glisser : le mur se relâche. */
   onTap?: () => void;
@@ -10888,7 +10888,7 @@ function CornerHandle({
     LE COIN SE TIRE EN VOL — relevé des testeurs : « chaque image d'un coin
     tiré redessine deux fois tout l'écran et tout l'éditeur ». Il écrivait
     le magasin à chaque image ; il montre maintenant ce qu'écrirait
-    `moveWallPoint` (`volerLAction`), et ne l'écrit qu'au lâcher — depuis le
+    `tirerLeBout` (`volerLAction`), et ne l'écrit qu'au lâcher — depuis le
     même coin de départ, donc exactement ce que montrait la dernière image.
     Le coin visé n'est plus repris d'une image sur l'autre : une soudure
     frôlée en chemin ne colle plus le coin au mur d'à côté.
@@ -10901,7 +10901,7 @@ function CornerHandle({
       if (!p) return;
       vise.current = null;
       const { wallId, end } = cible.current;
-      atterrir((st) => st.poserLeCoin(wallId, end, p));
+      atterrir((st) => st.tirerLeBout(wallId, end, p, live.current.corner.vuDe));
     },
     [],
   );
@@ -10934,17 +10934,14 @@ function CornerHandle({
           if (!seuil.franchi(g.dx, g.dy)) return;
           tire.current = true;
           const d = live.current.mapping.deltaToMeters(g.dx, g.dy);
-          const axe = live.current.corner.axe;
-          if (axe) {
-            const L = Math.hypot(axe.b.x - axe.a.x, axe.b.z - axe.a.z) || 1;
-            const u = { x: (axe.b.x - axe.a.x) / L, z: (axe.b.z - axe.a.z) / L };
-            const le = d.x * u.x + d.z * u.z;
-            d.x = u.x * le;
-            d.z = u.z * le;
-          }
           const p = { x: startRef.current.x + d.x, z: startRef.current.z + d.z };
           const { wallId, end } = cible.current;
-          if (volerLAction((st) => st.moveWallPoint(wallId, end, p))) vise.current = p;
+          if (volerLAction((st) => st.tirerLeBout(wallId, end, p, live.current.corner.vuDe))) vise.current = p;
+          else if (vise.current) {
+            // Revenu d'où il vient : plus rien en vol, et rien à écrire.
+            vise.current = null;
+            atterrir();
+          }
         },
       }),
     [seuil, poser],
