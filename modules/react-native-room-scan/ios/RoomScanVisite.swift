@@ -2818,7 +2818,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       ni matière — un dégradé du bas vers le plafond, et la lueur haute d'une fenêtre, sans
       croisée : juste dans une douche carrelée comme dans un séjour, avec ou sans fenêtre ;
     - sa TRANCHE polie est verte et presque pleine : la même teinte, plus sombre (`vitre`,
-      modeles3d.ts), donc dans le même dessin.
+      modeles3d.ts), donc dans le même dessin. Une vitre de fenêtre, sans vert, retient encore moins.
     Aucune texture lue, un seul passage : elle couvre l'écran quand on est sous la douche.
     Le banc web porte les mêmes lignes (`VERRE`, doublures/rendu-visite.js).
   */
@@ -2831,8 +2831,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     float x = 1.0 - clamp(dot(n, v), 0.0, 1.0);
     float3 teinte = _surface.diffuse.rgb;
     float clair = smoothstep(0.02, 0.6, dot(teinte, float3(0.30, 0.60, 0.10)));
-    float tranche = (1.0 - clair) * smoothstep(0.08, 0.16, (teinte.g - teinte.r) / max(teinte.g, 0.001));
-    float voile = mix(mix(0.32, 0.055, clair), 0.80, tranche);
+    float vert = smoothstep(0.08, 0.16, (teinte.g - teinte.r) / max(teinte.g, 0.001));
+    float tranche = (1.0 - clair) * vert;
+    float voile = mix(mix(0.32, 0.02 + 0.035 * vert, clair), 0.80, tranche);
     float3 dedans = teinte * mix(float3(mix(0.9, 0.35, clair)), float3(0.72, 1.25, 1.02), tranche);
     float3 r = (scn_frame.inverseViewTransform * float4(reflect(-v, n), 0.0)).xyz;
     float plat = max(length(r.xz), 0.05);
