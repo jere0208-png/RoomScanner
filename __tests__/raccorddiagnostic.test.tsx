@@ -83,7 +83,7 @@ describe('deux pièces à la suite : le diagnostic suffit', () => {
     expect(j.instant.dernierScan.mesures.reprises.raccord).toMatchObject({ issue: 'retrouve', origine: GUET });
     const dit = raconter(j);
     expect(dit.length).toBeLessThanOrEqual(20);
-    for (const mot of ['à 3,2 s, relief relancé', 'à 3,6 s, 0,4 s sans image, décalage 7 cm et 1° (après notre relance)', 'à 20,4 s, 0,2 s sans image, décalage 1 cm et 0°.',
+    for (const mot of ['à 3,2 s, relief relancé', 'à 3,6 s, 0,4 s sans image, décalage 7 cm et 1° au pire (après notre relance)', 'à 20,4 s, 0,2 s sans image, décalage 1 cm et 0° au pire.',
       'RÉSULTAT : réunie au plan.', 'cloison de 10 cm, 0° de travers sur', 'invalidRoomLocation', 'Rebaptisé par l’iPhone : rien.', 'Corrigé à la main : rien avant ce scan.']) expect(dit.join('\n')).toContain(mot);
     expect(dit.join('\n')).not.toMatch(/undefined|NaN|\[object/);
   });

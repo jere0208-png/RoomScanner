@@ -40,7 +40,7 @@ function incidents(faits) {
     if (f.quoi !== 'trou' && avant && avant.a === f.a) { if (avant.cm === undefined) avant.plus = `, ${f.quoi} de ${f.vaut}${f.quoi === 'tour' ? '°' : ' cm'}`; continue; }
     const cm = f.cm ?? (f.quoi === 'saut' ? f.vaut : undefined), deg = f.deg ?? (f.quoi === 'tour' ? f.vaut : undefined);
     const ecart = [cm === undefined ? '' : `${cm} cm`, deg === undefined ? '' : `${deg}°`].filter(Boolean).join(' et ');
-    out.push({ a: f.a, cm: f.cm, plus: '', suite: relance !== null && f.a - relance <= 1.5, dit: `à ${n(f.a)} s, ${f.quoi === 'trou' ? `${n(f.vaut / 10)} s sans image` : f.quoi}${ecart ? `, décalage ${ecart}` : ''}` });
+    out.push({ a: f.a, cm: f.cm, plus: '', suite: relance !== null && f.a - relance <= 1.5, dit: `à ${n(f.a)} s, ${f.quoi === 'trou' ? `${n(f.vaut / 10)} s sans image` : f.quoi}${ecart ? `, décalage ${ecart}${f.quoi === 'trou' ? ' au pire' : ''}` : ''}` });
   }
   return out.map((x) => (typeof x === 'string' ? x : x.dit + x.plus + (x.suite ? ' (après notre relance)' : '')));
 }

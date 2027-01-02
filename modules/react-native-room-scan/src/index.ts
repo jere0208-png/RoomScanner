@@ -344,7 +344,7 @@ export interface ReprisesDuScan {
      * la pièce à côté ; `doute` : des images ont manqué pendant que la main
      * bougeait, la place doit se prouver (voir `placeProuvee`) ; `faits` : quand
      * (s), quoi, combien (cm, degrés, dixièmes de seconde), nos relances comprises ;
-     * `cm` et `deg` : ce que la main n'explique pas dans cet écart-là.
+     * `cm` et `deg` : ce que la main n'explique pas dans cet écart-là, au pire.
      */
     origine?: {
       saut: number; tour: number; trou: number; duree: number; raison?: 'saut' | 'tour' | 'trou' | 'zero'; doute?: true;
