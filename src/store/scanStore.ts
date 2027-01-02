@@ -256,7 +256,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direQueCestPlein, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -16157,6 +16157,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (sur?.sur) {
         if (sur.objet.transform.some((v, i) => Math.abs(v - tenu.transform[i]) > 1e-9) || sur.objet.roomId !== tenu.roomId)
           set({ objects: st.objects.map((o) => (o.id === id ? sur.objet : o)), dirty: true });
+        if (sur.plein && !essaiABlanc) direQueCestPlein(tenu, sur.plein);
         return;
       }
       const obj = sur?.objet ?? tenu;

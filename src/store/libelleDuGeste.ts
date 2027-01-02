@@ -282,6 +282,13 @@ export function direLaChute(objets: readonly ObjectData[]): void {
   if (objets.length > 0) astuce(phraseDeLaChute(objets), { icone: 'meubles', famille: 'historique' });
 }
 
+/** Lâché sur une étagère qui n'a pas sa place, il n'a pas bougé : on dit pourquoi. */
+export function direQueCestPlein(o: ObjectData, plein: ObjectData): void {
+  const nom = (x: ObjectData) => (x.nom ? `« ${x.nom} »` : nomDuMeuble(x));
+  const sur = plein.nom ? nom(plein) : avecArticle(nom(plein), 'le');
+  astuce(`${nom(o)} : pas de place sur ${sur}.`, { icone: 'meubles', famille: 'historique' });
+}
+
 /**
  * LESQUELS REVIENNENT. « Déplacement du meuble » ne disait pas lequel, ni que
  * quatre chaises suivaient : avec trente meubles au plan, on cherchait.

@@ -376,18 +376,27 @@ export function auPointSurUnMeuble(
   objets: readonly ObjectData[],
   sol: number,
   leLongDuMur: (o: ObjectData, p: Pt) => ObjectData | null = () => null,
-): { objet: ObjectData; sur: ObjectData | null; auMur?: boolean } | null {
+): { objet: ObjectData; sur: ObjectData | null; auMur?: boolean; plein?: ObjectData } | null {
   const avant = porteurDe(o, objets, sol);
   if (!sePose(o.modele) && !avant) return null;
   if (!avant && seFixeAussi(o.modele) && dessousDe(o) - sol > JEU) {
     const la = leLongDuMur(o, p);
     if (la) return { objet: la, sur: null, auMur: true };
   }
-  for (const m of sousLePoint(p, objets, avant?.id)) {
+  const dessous = sousLePoint(p, objets, avant?.id);
+  for (const m of dessous) {
     const cap = avant?.id === m.id ? capDe(o) : avant ? capDe(m) + capDe(o) - capDe(avant) : capDe(m);
     const pose = placeSur(m, o, p, cap, objets, sol, avant?.id === m.id ? Infinity : HAUT);
     if (pose) return { objet: pose, sur: m };
   }
+  /*
+    L'ÉTAGÈRE MURALE N'A PAS SA PLACE (elle est garnie, ou trop haute) : lâché dessus,
+    il passait au travers et finissait par terre, juste dessous. Vu du dessus, le plan
+    le montrait pourtant sur l'étagère. Il reste sur le meuble d'où il vient, et `plein`
+    dit laquelle n'en voulait pas. Un meuble posé au sol, lui, le repousse à côté : ça se voit.
+  */
+  const plein = avant && dessous.find((m) => m.id !== avant.id && dessousDe(m) - sol > BAS && !porteurDe(m, objets, sol));
+  if (plein) return { objet: o, sur: avant, plein };
   return Math.abs(dessousDe(o) - sol) < 1e-4 ? null : { objet: poser(o, centreDe(o), capDe(o), sol), sur: null };
 }
 
