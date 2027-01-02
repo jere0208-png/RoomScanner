@@ -213,7 +213,8 @@ function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: n
   return [`${nom.slice(0, Math.max(1, place - `${dessus}`.length - 2)).trimEnd()}… ${dessus}`];
 }
 
-import { INTERLIGNE, placerLesNoms } from '../geometry/nomsDeFace';
+import { INTERLIGNE, placerLesNoms, placerLeNomDeLaBaie, type Silhouette } from '../geometry/nomsDeFace';
+import { taillesDesAppareils } from '../geometry/tailleDesAppareils';
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
@@ -613,12 +614,18 @@ export function WallElevation({
     six points ; elle est agrandie autour de son centre, d'UN SEUL facteur :
     une prise reste carrée, une double prise deux fois plus large que haute.
     Un tableau, lui, est assez grand pour garder l'échelle du mur.
+
+    ET JAMAIS SUR LA VOISINE, ni sur toute la crédence — voir
+    `taillesDesAppareils`. Hors du mode Électricité, rien ne se saisit : on
+    regarde son mur, et quatorze points suffisent à reconnaître une prise.
   */
+  const vise = modeElec ? 32 : 14;
   const { dessins, emprises } = useMemo(() => {
     const mur = walls.find(w => w.id === wallId);
     const d: { pose: PoseDAppareil; k: number }[] = [];
     const e: { id: string; x: number; y: number; w: number; h: number }[] = [];
     if (!face || scale <= 0) return { dessins: d, emprises: e };
+    const vues: { pose: PoseDAppareil; tour: { w: number; h: number } }[] = [];
     const lots = new Map<string, Fixture[]>();
     for (const f of mine) {
       if (f.side !== side) continue;
@@ -642,34 +649,36 @@ export function WallElevation({
         ),
         rail,
       );
-      for (const pose of poses) {
-        const tour = empriseDeFace(pose);
-        // Trente-deux points, pas trente pile : le facteur se calcule en
-        // flottants, et une plaque à 29,999 points tomberait sous la règle.
-        // Un luminaire se juge à son grand côté : une barre de miroir garde sa longueur.
-        const applique = pose.genre === 'applique';
-        const k = Math.max(scale, (32 * 100) / (applique ? Math.max(tour.w, tour.h) : Math.min(tour.w, tour.h)));
-        const doigt = applique ? 32 : 0;
-        d.push({ pose, k });
-        const ox = originX + pose.x * scale;
-        const oy = originY - pose.y * scale;
-        if (pose.genre !== 'plaque') {
-          e.push({ id: pose.id, x: ox, y: oy, w: Math.max(doigt, (tour.w * k) / 100), h: Math.max(doigt, (tour.h * k) / 100) });
-          continue;
-        }
-        const ids = new Set((pose.postes ?? []).map(q => q.source ?? pose.id));
-        for (const id of ids) {
-          const siens = (pose.postes ?? []).filter(q => (q.source ?? pose.id) === id);
-          const dx = siens.reduce((t, q) => t + q.dx, 0) / siens.length;
-          const dy = siens.reduce((t, q) => t + q.dy, 0) / siens.length;
-          const xs = siens.map(q => q.dx);
-          const larg = Math.max(...xs) - Math.min(...xs) + PLAQUE;
-          e.push({ id, x: ox + dx * k, y: oy - dy * k, w: larg * k, h: PLAQUE * k });
-        }
-      }
+      for (const pose of poses) vues.push({ pose, tour: empriseDeFace(pose) });
     }
+    const ou = (pose: PoseDAppareil) => ({ x: originX + pose.x * scale, y: originY - pose.y * scale });
+    // Un luminaire se juge à son grand côté : une barre de miroir garde sa longueur.
+    const tailles = taillesDesAppareils(
+      vues.map(({ pose, tour }) => ({ ...ou(pose), ...tour, cote: pose.genre === 'applique' ? Math.max(tour.w, tour.h) : Math.min(tour.w, tour.h) })),
+      scale,
+      vise,
+    );
+    vues.forEach(({ pose, tour }, i) => {
+      const k = tailles[i];
+      const doigt = pose.genre === 'applique' ? vise : 0;
+      d.push({ pose, k });
+      const { x: ox, y: oy } = ou(pose);
+      if (pose.genre !== 'plaque') {
+        e.push({ id: pose.id, x: ox, y: oy, w: Math.max(doigt, (tour.w * k) / 100), h: Math.max(doigt, (tour.h * k) / 100) });
+        return;
+      }
+      const ids = new Set((pose.postes ?? []).map(q => q.source ?? pose.id));
+      for (const id of ids) {
+        const siens = (pose.postes ?? []).filter(q => (q.source ?? pose.id) === id);
+        const dx = siens.reduce((t, q) => t + q.dx, 0) / siens.length;
+        const dy = siens.reduce((t, q) => t + q.dy, 0) / siens.length;
+        const xs = siens.map(q => q.dx);
+        const larg = Math.max(...xs) - Math.min(...xs) + PLAQUE;
+        e.push({ id, x: ox + dx * k, y: oy - dy * k, w: larg * k, h: PLAQUE * k });
+      }
+    });
     return { dessins: d, emprises: e };
-  }, [face, scale, mine, side, wallId, originX, originY, rail, walls, rooms]);
+  }, [face, scale, mine, side, wallId, originX, originY, rail, walls, rooms, vise]);
 
   // Le PanResponder se crée une fois : il lit l'état courant dans une boîte
   // mise à jour à chaque rendu, sinon il travaillerait sur des valeurs figées.
@@ -904,7 +913,37 @@ export function WallElevation({
       ? nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale)
       : null,
   );
-  const places = placerLesNoms(posees.map(({ m, haut, bas }) => ({ x0: px(m.from), x1: px(m.to), y0: py(haut), y1: py(bas) })), noms);
+  const contours: Silhouette[] = voirMeubles ? posees.map(({ m, haut, bas }) => ({ x0: px(m.from), x1: px(m.to), y0: py(haut), y1: py(bas) })) : [];
+  // Les appareils se dessinent par-dessus tout : aucun nom ne s'écrit dessous.
+  const plaques: Silhouette[] = dessins.map(({ pose, k }) => {
+    const { w, h } = empriseDeFace(pose);
+    return { x0: px(pose.x) - (w * k) / 200, x1: px(pose.x) + (w * k) / 200, y0: py(pose.y) - (h * k) / 200, y1: py(pose.y) + (h * k) / 200 };
+  });
+  const baies = holes.map((hole) => {
+    const [xa, xb] = [faceXofT(face, hole.t0), faceXofT(face, hole.t1)];
+    const cadre = { x0: px(Math.min(xa, xb)), x1: px(Math.max(xa, xb)), y0: py(hole.y1), y1: py(hole.y0) };
+    const nom = cadre.x1 - cadre.x0 > 54 ? nomSurLeMur(hole.seg, hole.y0) : null;
+    return { hole, cadre, nom, yNom: nom ? placerLeNomDeLaBaie(cadre, nom, contours, plaques) : null };
+  });
+  const places = placerLesNoms(
+    contours,
+    contours.map((_, k) => noms[k]),
+    baies.map((b) => b.cadre),
+    [
+      ...plaques,
+      ...baies.flatMap(({ hole, cadre: q, nom, yNom }) => {
+        const milieu = (q.x0 + q.x1) / 2;
+        const l = ((nom?.length ?? 0) * 5.8) / 2;
+        return [
+          ...(yNom === null ? [] : [{ x0: milieu - l, x1: milieu + l, y0: yNom - 9, y1: yNom + 3 }]),
+          ...jointsDeFace(hole.seg).map((t) => ({ x0: q.x0 + (q.x1 - q.x0) * t - 1, x1: q.x0 + (q.x1 - q.x0) * t + 1, y0: q.y0, y1: q.y1 })),
+        ];
+      }),
+      // Au-dessus du plafond, la cote du mur ; dessous, celle de chaque retour.
+      { x0: -1e4, x1: 1e4, y0: -1e4, y1: py(H) },
+      ...retours.map((r) => ({ x0: px((r.x0 + r.x1) / 2) - 17, x1: px((r.x0 + r.x1) / 2) + 17, y0: py(H) - 5, y1: py(H) + 22 })),
+    ],
+  );
   const silhouettes = posees.map((x, k) => ({ ...x, nom: noms[k], ou: places[k] }));
 
   const spec = selected ? FIXTURES[selected.kind] : null;
@@ -1842,6 +1881,104 @@ export function WallElevation({
                 </SvgText>
               </G>
 
+              {/* LA CRÉDENCE, sur le mur et derrière les meubles : la même qu'en 3D. */}
+              {voirMeubles &&
+                credences.map((q, i) => (
+                  <G key={`cr${i}`} testID="credence-de-face">
+                    <Rect x={px(q.from)} y={py(q.top)} width={(q.to - q.from) * scale} height={(q.top - q.base) * scale} fill={q.teinte} fillOpacity={estSombre(c) ? 0.4 : 0.75} stroke={c.inkFaint} strokeWidth={0.8} />
+                    {q.joints.map(([a, b], k) => (
+                      <Path key={k} d={`M${px(a.x).toFixed(1)} ${py(a.y).toFixed(1)}L${px(b.x).toFixed(1)} ${py(b.y).toFixed(1)}`} stroke={c.inkFaint} strokeOpacity={0.45} strokeWidth={0.6} />
+                    ))}
+                  </G>
+                ))}
+              {/* Portes et fenêtres : on ne perce pas un mur à leur place. Sous les
+                meubles, qui sont devant : la porte-fenêtre cachait le nom du canapé. */}
+              {baies.map(({ hole, nom: nomBaie, yNom }, i) => {
+                const xa = faceXofT(face, hole.t0);
+                const xb = faceXofT(face, hole.t1);
+                const x0 = Math.min(xa, xb);
+                const w = Math.abs(xb - xa);
+                return (
+                  <G key={`o${i}`}>
+                    <Rect
+                      x={px(x0)}
+                      y={py(hole.y1)}
+                      width={w * scale}
+                      height={(hole.y1 - hole.y0) * scale}
+                      // Un hublot est rond : le cadre s'arrondit jusqu'au cercle.
+                      rx={estRond(hole.seg) ? (w * scale) / 2 : 0}
+                      ry={estRond(hole.seg) ? ((hole.y1 - hole.y0) * scale) / 2 : 0}
+                      fill={c.blueSoft}
+                      stroke={c.blue}
+                      strokeWidth={1.4}
+                    />
+                    {/* Ses panneaux, ses vantaux : autant que sur le plan ; le trait s'interrompt autour du nom. */}
+                    {jointsDeFace(hole.seg).flatMap((k) =>
+                      (yNom === null ? [[py(hole.y1), py(hole.y0)]] : [[py(hole.y1), yNom - 14], [yNom + 5, py(hole.y0)]])
+                        .filter(([haut, bas]) => bas - haut > 6)
+                        .map(([haut, bas]) => <Line key={`${k}-${haut}`} x1={px(x0 + w * k)} y1={haut} x2={px(x0 + w * k)} y2={bas} stroke={c.blue} strokeWidth={1} />),
+                    )}
+                    {yNom !== null && (
+                      <SvgText
+                        x={px(x0 + w / 2)}
+                        y={yNom}
+                        fill={c.blue}
+                        fontSize={10}
+                        fontWeight="700"
+                        textAnchor="middle"
+                      >
+                        {/* La NATURE nomme, pas un drapeau : une baie posée à
+                          la main s'appelait « Porte ». Voir
+                          `estTraversante`. */}
+                        {nomBaie}
+                      </SvgText>
+                    )}
+                    {/*
+                    LE COFFRE DE VOLET, HACHURÉ — la zone où l'on ne perce
+                    pas. Le scan ne le voit pas ; déclaré d'un geste, il se
+                    dessine ici, coté, au-dessus de sa baie.
+                  */}
+                    {(() => {
+                      // Depuis le SOL, comme les baies qu'il surmonte.
+                      const e = empriseDuCoffre(
+                        hole.seg,
+                        x0,
+                        Math.min(...walls.map((w) => w.yCenter - w.height / 2)),
+                      );
+                      if (!e) return null;
+                      const hh = (e.y1 - e.y0) * scale;
+                      return (
+                        <G>
+                          <Rect
+                            x={px(e.x0)}
+                            y={py(e.y1)}
+                            width={(e.x1 - e.x0) * scale}
+                            height={hh}
+                            fill={c.amber}
+                            fillOpacity={0.14}
+                            stroke={c.amber}
+                            strokeWidth={1.2}
+                            strokeDasharray="4 3"
+                          />
+                          {w * scale > 70 && hh > 11 && (
+                            <SvgText
+                              x={px(e.x0 + (e.x1 - e.x0) / 2)}
+                              y={py(e.y0) - hh / 2 + 3.5}
+                              fill={c.amber}
+                              fontSize={9}
+                              fontWeight="800"
+                              textAnchor="middle"
+                            >
+                              {`COFFRE ${Math.round(hole.seg.coffre! * 100)}`}
+                            </SvgText>
+                          )}
+                        </G>
+                      );
+                    })()}
+                  </G>
+                );
+              })}
+
               {/*
               LES MEUBLES, EN CREUX, sous tout le reste.
 
@@ -1857,16 +1994,6 @@ export function WallElevation({
               accroché en l'air — meuble haut, hotte, télé, chauffe-eau — se
               voit maintenant comme il est, et la place libre sous lui aussi.
             */}
-              {/* LA CRÉDENCE, sur le mur et derrière les meubles : la même qu'en 3D. */}
-              {voirMeubles &&
-                credences.map((q, i) => (
-                  <G key={`cr${i}`} testID="credence-de-face">
-                    <Rect x={px(q.from)} y={py(q.top)} width={(q.to - q.from) * scale} height={(q.top - q.base) * scale} fill={q.teinte} fillOpacity={estSombre(c) ? 0.4 : 0.75} stroke={c.inkFaint} strokeWidth={0.8} />
-                    {q.joints.map(([a, b], k) => (
-                      <Path key={k} d={`M${px(a.x).toFixed(1)} ${py(a.y).toFixed(1)}L${px(b.x).toFixed(1)} ${py(b.y).toFixed(1)}`} stroke={c.inkFaint} strokeOpacity={0.45} strokeWidth={0.6} />
-                    ))}
-                  </G>
-                ))}
               {voirMeubles &&
                 silhouettes.map(({ m, haut, bas, nom, ou }, i) => {
                   /*
@@ -1891,6 +2018,8 @@ export function WallElevation({
                         strokeWidth={contre ? 1.4 : 1}
                         strokeDasharray={contre ? TRAIT_PLEIN : '5 4'}
                       />
+                      {/* Le montant d'une baie derrière lui s'interrompt autour de son nom. */}
+                      {ou?.fond && <Rect testID="fond-du-nom" x={ou.fond.x0} y={ou.fond.y0} width={ou.fond.x1 - ou.fond.x0} height={ou.fond.y1 - ou.fond.y0} rx={3} fill={c.surface} fillOpacity={0.94} />}
                       {ou && nom?.map((ligne, k) => (
                         <SvgText
                           key={k}
@@ -1949,91 +2078,6 @@ export function WallElevation({
                       />
                     );
                   })}
-
-              {/* Portes et fenêtres : on ne perce pas un mur à leur place. */}
-              {holes.map((hole, i) => {
-                const xa = faceXofT(face, hole.t0);
-                const xb = faceXofT(face, hole.t1);
-                const x0 = Math.min(xa, xb);
-                const w = Math.abs(xb - xa);
-                return (
-                  <G key={`o${i}`}>
-                    <Rect
-                      x={px(x0)}
-                      y={py(hole.y1)}
-                      width={w * scale}
-                      height={(hole.y1 - hole.y0) * scale}
-                      // Un hublot est rond : le cadre s'arrondit jusqu'au cercle.
-                      rx={estRond(hole.seg) ? (w * scale) / 2 : 0}
-                      ry={estRond(hole.seg) ? ((hole.y1 - hole.y0) * scale) / 2 : 0}
-                      fill={c.blueSoft}
-                      stroke={c.blue}
-                      strokeWidth={1.4}
-                    />
-                    {/* Ses panneaux, ses vantaux : autant que sur le plan ; le trait s'arrête au-dessus du nom. */}
-                    {jointsDeFace(hole.seg).map((k) => (
-                      <Line key={k} x1={px(x0 + w * k)} y1={py(hole.y1)} x2={px(x0 + w * k)} y2={py(hole.y0) - (w * scale > 54 ? 22 : 0)} stroke={c.blue} strokeWidth={1} />
-                    ))}
-                    {w * scale > 54 && (
-                      <SvgText
-                        x={px(x0 + w / 2)}
-                        y={py(hole.y0) - 8}
-                        fill={c.blue}
-                        fontSize={10}
-                        fontWeight="700"
-                        textAnchor="middle"
-                      >
-                        {/* La NATURE nomme, pas un drapeau : une baie posée à
-                          la main s'appelait « Porte ». Voir
-                          `estTraversante`. */}
-                        {nomSurLeMur(hole.seg, hole.y0)}
-                      </SvgText>
-                    )}
-                    {/*
-                    LE COFFRE DE VOLET, HACHURÉ — la zone où l'on ne perce
-                    pas. Le scan ne le voit pas ; déclaré d'un geste, il se
-                    dessine ici, coté, au-dessus de sa baie.
-                  */}
-                    {(() => {
-                      // Depuis le SOL, comme les baies qu'il surmonte.
-                      const e = empriseDuCoffre(
-                        hole.seg,
-                        x0,
-                        Math.min(...walls.map((w) => w.yCenter - w.height / 2)),
-                      );
-                      if (!e) return null;
-                      const hh = (e.y1 - e.y0) * scale;
-                      return (
-                        <G>
-                          <Rect
-                            x={px(e.x0)}
-                            y={py(e.y1)}
-                            width={(e.x1 - e.x0) * scale}
-                            height={hh}
-                            fill={c.amber}
-                            fillOpacity={0.14}
-                            stroke={c.amber}
-                            strokeWidth={1.2}
-                            strokeDasharray="4 3"
-                          />
-                          {w * scale > 70 && hh > 11 && (
-                            <SvgText
-                              x={px(e.x0 + (e.x1 - e.x0) / 2)}
-                              y={py(e.y0) - hh / 2 + 3.5}
-                              fill={c.amber}
-                              fontSize={9}
-                              fontWeight="800"
-                              textAnchor="middle"
-                            >
-                              {`COFFRE ${Math.round(hole.seg.coffre! * 100)}`}
-                            </SvgText>
-                          )}
-                        </G>
-                      );
-                    })()}
-                  </G>
-                );
-              })}
 
               {/*
               LES RETOURS : leur cote, et leur axe.
