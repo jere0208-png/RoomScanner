@@ -496,7 +496,7 @@ describe('le bord s’aligne sur le bout d’un mur', () => {
    * finir le geste, et le meuble arriver À FLEUR du passage.
    */
   it('finit le geste quand le bord arrive près de l’about', () => {
-    const id = poserLa(2.6, 2);
+    const id = poserLa(2.6, 1.85);
     const haut = bordDe(id, -1);
     // Ce qui manque pour atteindre le bout du refend, moins quatre
     // centimètres : c'est là que le doigt s'arrête.
@@ -516,7 +516,7 @@ describe('le bord s’aligne sur le bout d’un mur', () => {
   it('ignore un about qui n’est pas en face du bord', () => {
     // Le meuble est loin du refend sur l'axe des x : son bord ne le
     // rencontre jamais.
-    const id = poserLa(0.5, 2);
+    const id = poserLa(0.5, 1.85);
     const haut = bordDe(id, -1);
     const accroche = tirer(id, 'profondeur-', haut - 1.2 - 0.04);
     expect(accroche).toBe(false);

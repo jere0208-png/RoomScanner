@@ -798,7 +798,7 @@ Poser, copier, chercher, 01/01/2027 (`tour8/copier-chercher`). Ce qu'il faut sav
 2. Ce que le scan a vu ne s'efface jamais avec son meuble : il descend. Ce qui vient du catalogue part avec lui.
 3. Un ancien plan où une télé flotte ne bouge pas à l'ouverture ; le premier glissé la descend.
 4. Toute copie passe par `copierUnMeuble` (plan) ou `doublerDevantLeMur` (face au mur) ; l'ordre des meubles qui attendent est partagé (`quiAttendentSaCopie`).
-5. Une copie sans place tout contre va à la place libre la plus proche de la pièce. Pièce vraiment pleine : un gros meuble se pose encore par-dessus, comme avant.
+5. Une copie sans place tout contre va à la place libre la plus proche de la pièce. Pièce vraiment pleine : pas de copie, et une phrase le dit (`placeQuiReste`, la même règle pour un meuble ajouté : il ne quitte pas sa pièce).
 6. Recherche : tout se compare au singulier (`motsDe`). « table de nuit » ne trouve toujours rien : il manque un synonyme.
 7. Banc web, face au mur : les touchers passent au plan caché dessous. C'est le banc ; ajouter le style `svg, svg * { pointer-events: none !important }` une fois la vue ouverte.
 

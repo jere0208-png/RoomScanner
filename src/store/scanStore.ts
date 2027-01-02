@@ -195,11 +195,11 @@ import {
   seGenent,
   type AccrocheAuMur,
 } from '../geometry/niche';
-import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
+import { articleDe, juger, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type PieceAMeubler } from '../geometry/poseMeubles';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
-import { pieceAMeubler } from '../geometry/pieceAMeubler';
+import { meublePose, pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
@@ -251,7 +251,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { direLaChute, type MeublesDuRetour } from './libelleDuGeste';
+import { direLaChute, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -5396,6 +5396,7 @@ export interface ScanState {
    */
   /** `degage` : le point n'est pas choisi au doigt, on peut le décaler d'un battant de porte. */
   /** `vu` : ce meuble est-il sous les yeux ? Un petit objet n'en choisit un caché qu'en dernier. */
+  /** Vide : il ne tient pas dans la pièce visée, rien n'est posé, et l'app l'a dit. */
   addObject: (item: CatalogItem, x: number, z: number, degage?: boolean, vu?: (m: ObjectData) => boolean) => string;
   /**
    * Posé, déplacé, étiré ou remplacé au mur, en 3D (voir `PoserAuMur`) : sa place
@@ -6344,6 +6345,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }
   };
 
+  /** Le même meuble, debout à cette place, tourné dans ce sens. */
+  const auPoint = (o: ObjectData, { x, z, yaw }: { x: number; z: number; yaw: number }): ObjectData => {
+    const t = [...o.transform];
+    [t[0], t[2], t[8], t[10]] = [Math.cos(yaw), Math.sin(yaw), -Math.sin(yaw), Math.cos(yaw)];
+    [t[12], t[14]] = [x, z];
+    return { ...o, transform: t };
+  };
   /** Une copie se déplace, même celle d'un meuble verrouillé : sa place n'est pas encore choisie. */
   const double = (o: ObjectData, t = o.transform): ObjectData => {
     const neuf: ObjectData & { verrou?: boolean } = { ...o, id: numeroNeuf('mb'), transform: t };
@@ -6493,13 +6501,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }
     const aCote = pas.find((p) => dansLaPiece(p) && libre(p) && vu(la(obj, p))) ?? pas.find((p) => dansLaPiece(p) && libre(p));
     pushHistory(cle);
-    // Rien de libre tout contre : la place la plus proche dans la pièce, plutôt que par-dessus le frigo.
-    const ailleurs = aCote ? null : copierLeBloc([obj], vu);
-    if (ailleurs) return ailleurs[0];
-    const cible = aCote ?? pas.find(dansLaPiece) ?? pas[0];
-    set({ objects: [...st.objects, la(copie, cible)], dirty: true });
-    get().rangerMeuble(copie.id, cible.x, cible.z, cle);
-    const rangee = get().objects.find((o) => o.id === copie.id)!;
+    /** Ce que le rangement a rendu : ni dans un mur, ni sur un autre meuble. */
+    const sol = solDesMurs(jeu.walls);
+    const salle = part ? pieceAMeubler(jeu, part, st.objects.filter((o) => roomOf(o) === roomOf(obj)), sol) : null;
+    const tient = (o: ObjectData) => !salle || (o.roomId === obj.roomId && !neTientPas(salle, meublePose(o, sol)));
+    const essayer = (cible: Pt) => {
+      set({ objects: [...st.objects, la(copie, cible)], dirty: true });
+      get().rangerMeuble(copie.id, cible.x, cible.z, cle);
+      return get().objects.find((o) => o.id === copie.id)!;
+    };
+    let rangee = aCote ? essayer(aCote) : null;
+    if (!rangee || !tient(rangee)) {
+      // Rien de libre tout contre : la place la plus proche dans la pièce, dans ce sens ou dans l'autre.
+      set({ objects: st.objects });
+      const ailleurs = copierLeBloc([obj], vu);
+      if (ailleurs) return ailleurs[0];
+      const o = meublePose(obj, sol);
+      const reste =
+        salle && charge.length === 0
+          ? placeQuiReste(salle, { ...o, cle: o.cle ?? '', height: obj.height, base: o.bas }, ici, yaw, { adosse: sAdosse(obj.modele) })
+          : null;
+      // Pièce pleine : pas de copie, et l'écran le dit ; elle se posait par-dessus un autre.
+      if (salle && !reste) return null;
+      rangee = reste ? auPoint(copie, reste) : essayer(pas.find(dansLaPiece) ?? pas[0]);
+      if (reste) set({ objects: [...st.objects, rangee], dirty: true });
+    }
     if (charge.length > 0) ajouterLaCopie(obj, rangee, etage, leSol);
     return copie.id;
   };
@@ -15149,7 +15175,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addObject: (item, x, z, degage, vu) => {
+    addObject: sansTraceSiRien<Parameters<ScanState['addObject']>, string>((item, x, z, degage, vu) => {
       const st = get();
       pushHistory('addObject');
       const id = numeroNeuf('mb');
@@ -15320,22 +15346,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const axe = !auMur && accueil ? axeDeLaPiece(accueil.walls) : 0;
       const cap = auMur ? auMur.yaw : axe;
       if (auMur || axe) {
-        const c = Math.cos(cap);
-        const sn = Math.sin(cap);
         const centre = auMur ? auMur.centre : { x, z };
-        set({
-          objects: get().objects.map((o) => {
-            if (o.id !== id) return o;
-            const t = [...o.transform];
-            t[0] = c;
-            t[2] = sn;
-            t[8] = -sn;
-            t[10] = c;
-            t[12] = centre.x;
-            t[14] = centre.z;
-            return { ...o, transform: t };
-          }),
-        });
+        set({ objects: get().objects.map((o) => (o.id === id ? auPoint(o, { ...centre, yaw: cap }) : o)) });
       }
       const pose = auMur ? auMur.centre : { x, z };
       if (meublee && !choisie && !(mural && auMur)) {
@@ -15372,8 +15384,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           if (!trouve) set({ objects: avant });
         }
       }
+      /*
+        IL RESTE DANS LA PIÈCE QU'ON REGARDE, ou il n'est pas posé. Plus de place
+        à son goût, il tombait où le rangement le poussait : un canapé en U dans
+        la salle d'eau, à cheval sur la façade ; un billard sur le canapé. On
+        cherche donc la place qui RESTE (`placeQuiReste`), et s'il n'y en a pas,
+        on le dit. Posé sur un îlot, il est pour lui.
+      */
+      if (accueil?.surface && !surUnIlot) {
+        const sol = solDesMurs(ici.walls);
+        const salle = pieceAMeubler(ici, accueil, st.objects.filter((o) => roomOf(o) === accueil.roomId), sol);
+        const moi = get().objects.find((o) => o.id === id)!;
+        if (salle && (moi.roomId !== accueil.roomId || neTientPas(salle, meublePose(moi, sol)))) {
+          const chercher = (ou: PieceAMeubler) => placeQuiReste(ou, article, { x, z }, axeDeLaPiece(accueil.walls), { adosse: sAdosse(item.key), mural });
+          const place = chercher(salle);
+          if (!place) {
+            set({ objects: st.objects });
+            const nom = roomParts(ici.walls, ici.rooms).length > 1 && st.rooms.find((r) => r.id === accueil.roomId)?.name;
+            astuce(chercher({ ...salle, meubles: [] }) ? plusDePlaceDansLaPiece(nom || '') : tropGrandPourLaPiece(nom || ''), { icone: 'meubles', famille: 'historique' });
+            return '';
+          }
+          set({ objects: get().objects.map((o) => (o.id === id ? { ...auPoint(o, place), roomId: accueil.roomId } : o)) });
+        }
+      }
       return id;
-    },
+    }),
 
     mettreAuMur: (objet) => get().mettreTousAuMur([objet]),
 
@@ -15592,7 +15627,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     placeRendue: null,
     oublierPlaceRendue: () => set({ placeRendue: null }),
 
-    dupliquerMeuble: (id, vu) => copierUnMeuble(id, vu),
+    dupliquerMeuble: sansTraceSiRien<Parameters<ScanState['dupliquerMeuble']>, string | null>((id, vu) => copierUnMeuble(id, vu)),
 
     dupliquerMeubles: sansTraceSiRien<Parameters<ScanState['dupliquerMeubles']>, string[]>((ids, vu = () => true) => {
       const st = get();

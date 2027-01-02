@@ -714,6 +714,56 @@ export const seCherche = (cle: string): boolean =>
 /** La meilleure place, ou `null` : ça ne tient pas. */
 export const placer = (piece: PieceAMeubler, a: Article, o: { pres?: Pt } = {}): Place | null => places(piece, a, 1, o)[0] ?? null;
 
+/** Un rideau passe derrière ce qui est sous la fenêtre. */
+const TOMBE_DERRIERE = /^(rideaux|voilage|store)/;
+/** À travers un mur, ou sur un autre meuble : là, il ne tient pas. Une porte gênée, elle, se signale. */
+export const neTientPas = (piece: PieceAMeubler, m: MeublePose): boolean =>
+  jugerSurPlace(piece, m).some((d) => d.sorte === 'mur' || (d.sorte === 'chevauche' && !est(m, TOMBE_DERRIERE)));
+
+/**
+ * LA PLACE QUI RESTE, quand celles qu'on aurait choisies sont prises : au plus
+ * près, dos à un mur s'il en a un, sinon au large, hors des portes si l'on
+ * peut. `null` : il ne tient VRAIMENT pas, et c'est à l'app de le dire. Un
+ * canapé en U choisi dans un studio tombait dans la salle d'eau, à cheval sur
+ * la façade.
+ */
+export function placeQuiReste(piece: PieceAMeubler, a: Article, pres: Pt, cap: number, { adosse = false, mural = false } = {}): { x: number; z: number; yaw: number } | null {
+  const murs = mursDe(piece.contour);
+  const loin = (c: Pt) => dist(c, pres);
+  const contreLeMur = murs.flatMap((m) => {
+    const out: { x: number; z: number; yaw: number }[] = [];
+    const [s0, s1] = [a.width / 2 + COLLE, m.L - a.width / 2 - COLLE];
+    const k = a.depth / 2 + COLLE;
+    for (let s = s0; s <= s1 + 1e-9; s += Math.max(0.01, Math.min(0.05, s1 - s))) {
+      out.push({ x: m.a.x + m.u.x * s + m.n.x * k, z: m.a.z + m.u.z * s + m.n.z * k, yaw: dosVers({ x: -m.n.x, z: -m.n.z }) });
+      if (s >= s1 - 1e-9) break;
+    }
+    return out;
+  });
+  const auLarge = () => {
+    const [xs, zs] = [piece.contour.map((p) => p.x), piece.contour.map((p) => p.z)];
+    const out: { x: number; z: number; yaw: number }[] = [];
+    for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.1)
+      for (let z = Math.min(...zs); z <= Math.max(...zs); z += 0.1)
+        if (pointInPolygon({ x, z }, piece.contour)) for (const yaw of [cap, cap + Math.PI / 2]) out.push({ x, z, yaw });
+    return out;
+  };
+  const listes = mural ? [() => contreLeMur] : adosse ? [() => contreLeMur, auLarge] : [() => [...auLarge(), ...contreLeMur]];
+  const candidats = listes.flatMap((l) => l().sort((p, q) => loin(p) - loin(q)));
+  // Avec un cheveu d'air autour de lui ; sinon pile dans le trou qui lui va.
+  for (const air of [JEU, 0]) {
+    const large = { ...a, width: a.width + air, depth: a.depth + air };
+    let devantLaPorte: { x: number; z: number; yaw: number } | null = null;
+    for (const c of candidats) {
+      const graves = jugerSurPlace(piece, poseDe(large, c), true).filter((d) => d.grave && !(d.sorte === 'chevauche' && TOMBE_DERRIERE.test(a.cle)));
+      if (graves.length === 0) return c;
+      if (!devantLaPorte && graves.every((d) => d.sorte === 'porte')) devantLaPorte = c;
+    }
+    if (devantLaPorte) return devantLaPorte;
+  }
+  return null;
+}
+
 /** Un article du catalogue, vu par le moteur. */
 export const articleDe = (i: { key: string; category: string; w: number; d: number; h: number; base?: number }): Article => ({
   cle: i.key,

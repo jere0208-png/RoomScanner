@@ -267,12 +267,13 @@ describe('sur l’écran', () => {
     expect(meubles().map((o) => o.roomId)).toEqual(['r0']);
   });
 
-  it('trop grand pour la pièce choisie : il va dans une autre, et on le dit', () => {
+  // Il allait dans une autre : il reste dans la pièce qu'on regarde, ou on dit pourquoi il n'y est pas.
+  it('trop grand pour la pièce choisie : il n’est posé nulle part, et on le dit', () => {
     ouvrir([['Salon', 6], ['Chambre', 5], ['WC', 1]]);
     act(() => editeur().props.onSelectRoom('r2'));
     prendre(catalogItem('lit160')!);
-    expect(meubles()[0].roomId).toBe('r1');
-    expect(mot()!.texte).toBe('Trop grand pour WC. Lit 160 posé : Chambre');
+    expect(meubles()).toEqual([]);
+    expect(mot()!.texte).toBe('WC : trop grand pour cette pièce.');
   });
 
   it('trop grand partout : rien ne se pose, et la fenêtre dit la place qu’il faudrait', () => {
