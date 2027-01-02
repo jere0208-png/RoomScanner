@@ -202,7 +202,7 @@ export function CeilingBar({
               <View style={styles.bandeauEntete}>
                 <IconeBandeau icone={SOLAIRES.plafond} styles={styles} />
                 <View style={styles.bandeauTexte}>
-                  <Text style={styles.bandeauTitre} {...lu(1)}>
+                  <Text style={styles.bandeauTitre} {...lu(2)}>
                     {nom ?? CEILINGS[fixture.kind].label}
                     {/* Un ruban se dit à sa longueur : c'est ce qu'on achète. */}
                     {fixture.trace

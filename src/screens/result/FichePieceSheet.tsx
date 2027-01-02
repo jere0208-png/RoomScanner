@@ -57,7 +57,7 @@ export function FichePieceSheet({
       visible={visible}
       onClose={onClose}
       entete={
-        <Text accessibilityRole="header" style={s.titre} numberOfLines={1}>
+        <Text accessibilityRole="header" style={s.titre} numberOfLines={2}>
           {nom || 'Pièce sans nom'}
         </Text>
       }>

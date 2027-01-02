@@ -441,6 +441,20 @@ export function useLuDansLeBandeau() {
   });
 }
 
+/** Deux lignes de titre, une de précision : ce que la partie haute contient de plus. */
+export const H_DEUX_LIGNES = 51;
+/**
+ * LA FICHE NE SAUTE PAS D'UN MEUBLE À L'AUTRE — superviseur design, 02/01/2027 :
+ * « Boîte de rangem… ». Le nom prend deux lignes s'il le faut, et leur place est
+ * là pour tous : « Chaise » et « Meuble bas de cuisine » ont la même fiche. Elle
+ * se prend sur les blancs du dessus et du filet, la carte n'y gagne que trois points.
+ */
+export const reserveDuNom = (echelle: number) => ({
+  minHeight: H_DEUX_LIGNES * Math.min(Math.max(1, echelle), PLAFOND_CONSIGNE),
+  marginTop: -3,
+  marginBottom: -9,
+});
+
 export function StripBar({
   strong,
   enDirect,
@@ -491,6 +505,7 @@ export function StripBar({
   styles: Record<string, object>;
 }) {
   const lu = useLuDansLeBandeau();
+  const { fontScale } = useWindowDimensions();
   return (
     <CarteDuMenu style={styles.bandeau} onHauteur={onHauteur}>
       {/*
@@ -501,18 +516,19 @@ export function StripBar({
         · porte » n'entrant pas, on lisait « 1,38 × 2,… ». Le seul chiffre
         qu'on venait chercher était le premier sacrifié.
 
-        La valeur tient sa ligne, la précision la sienne — et celle-ci a
+        La valeur tient sa place, la précision la sienne — et chacune a
         droit à deux lignes, parce qu'« un retour · 2,49 m sous plafond » ne
-        doit pas se couper au milieu d'un mot.
+        doit pas se couper au milieu d'un mot, et que « Boîte de rangement »
+        est un nom, pas une cote (voir `reserveDuNom`).
       */}
-      <View style={styles.bandeauEntete}>
+      <View style={[styles.bandeauEntete, actions.length > 0 && !illustration && reserveDuNom(fontScale)]}>
         {dessin ?? <IconeBandeau icone={icone} styles={styles} />}
         <View style={styles.bandeauTexte}>
           <CoteEnVol
             cote={strong}
             enDirect={enDirect}
             style={styles.bandeauTitre}
-            {...lu(1)}
+            {...lu(2)}
           />
           {note ? (
             <Text style={styles.bandeauSous} {...lu(2)}>

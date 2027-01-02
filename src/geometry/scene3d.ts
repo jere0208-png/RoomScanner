@@ -4852,6 +4852,10 @@ const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
   return sousPlan(m) || /dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
 };
 
+/** Le même, pour un meuble du plan : le mur vu de face et le dossier dessinent la crédence de la 3D (voir `credencesDeFace`). */
+export const genreAuMur = (m: Pick<PoseDeMeuble, 'category' | 'modele' | 'height' | 'yb' | 'attributes'>): MeubleRevetu['genre'] | null =>
+  estEncastre(m as PoseDeMeuble) ? genreRevetu(m as PoseDeMeuble) : null;
+
 /** Les quatre coins d'un meuble posé, vus de dessus. */
 const empriseAuSol = (m: PoseDeMeuble): Pt[] => {
   const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];

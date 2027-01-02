@@ -27,3 +27,21 @@ export function tenirLesSignes(texte: string): string {
     .replace(APRES_LE_GUILLEMET, '«\u00a0')
     .replace(AVANT_L_UNITE, '$1\u00a0');
 }
+
+/** Au-delà (« porte-serviettes »), une tuile étroite le casserait au milieu d'un mot. */
+const TRAIT_TENU = 15;
+const COMPOSE = /(^|[^\p{L}\d@_/.-])(\p{L}+(?:-\p{L}+)+)(?![\p{L}\d@_/-]|\.\p{L})/gu;
+
+/**
+ * « SÉJOUR-CUISINE » NE SE COUPE PAS DANS UNE PHRASE — superviseur design,
+ * 02/01/2027 : « Table pliante posée : Séjour- / cuisine ». Dans une phrase, un
+ * mot composé passe entier à la ligne : tout nom de pièce, celui qu'on a tapé
+ * compris, sans que chaque phrase ait à y penser. Seul dans sa tuile, ou en
+ * deux mots, il garde sa coupe au trait : là, elle lui sert.
+ */
+export function tenirLesTraits(texte: string): string {
+  if (!texte.includes('-') || !/\S\s+\S+\s+\S/.test(texte)) return texte;
+  return texte.replace(COMPOSE, (tout, avant: string, mot: string) =>
+    mot.length > TRAIT_TENU ? tout : avant + mot.replace(/-/g, '\u2011'),
+  );
+}

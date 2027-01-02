@@ -37,6 +37,7 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import {
+  estSombre,
   PLAFOND_BARRE,
   radius,
   shadowCard,
@@ -97,6 +98,7 @@ import {
   usageDe,
   wallToRooms,
 } from '../geometry/nfc15100';
+import { credencesDeFace } from '../geometry/credenceDeFace';
 import { assignOpenings } from '../geometry/scene3d';
 import { empriseDuCoffre } from '../geometry/floorplan';
 import {
@@ -866,6 +868,8 @@ export function WallElevation({
     () => (face ? wallFurniture(face, avecSonNom(objects, solDesMurs(walls), rooms), solDesMurs(walls)) : []),
     [face, objects, walls, rooms],
   );
+
+  const credences = useMemo(() => (face ? credencesDeFace(face, objects, solDesMurs(walls), H) : []), [face, objects, walls, H]);
 
   /** Les plans de travail que ce mur longe : ils changent la règle. */
   const plansDeTravail = useMemo(() => {
@@ -1853,6 +1857,16 @@ export function WallElevation({
               accroché en l'air — meuble haut, hotte, télé, chauffe-eau — se
               voit maintenant comme il est, et la place libre sous lui aussi.
             */}
+              {/* LA CRÉDENCE, sur le mur et derrière les meubles : la même qu'en 3D. */}
+              {voirMeubles &&
+                credences.map((q, i) => (
+                  <G key={`cr${i}`} testID="credence-de-face">
+                    <Rect x={px(q.from)} y={py(q.top)} width={(q.to - q.from) * scale} height={(q.top - q.base) * scale} fill={q.teinte} fillOpacity={estSombre(c) ? 0.4 : 0.75} stroke={c.inkFaint} strokeWidth={0.8} />
+                    {q.joints.map(([a, b], k) => (
+                      <Path key={k} d={`M${px(a.x).toFixed(1)} ${py(a.y).toFixed(1)}L${px(b.x).toFixed(1)} ${py(b.y).toFixed(1)}`} stroke={c.inkFaint} strokeOpacity={0.45} strokeWidth={0.6} />
+                    ))}
+                  </G>
+                ))}
               {voirMeubles &&
                 silhouettes.map(({ m, haut, bas, nom, ou }, i) => {
                   /*
@@ -2589,7 +2603,7 @@ export function WallElevation({
                 <VignetteAppareil kind={selected.kind} taille={40} />
               </View>
               <View style={styles.ficheTextes}>
-                <Text style={styles.ficheTitre} numberOfLines={1}>
+                <Text style={styles.ficheTitre} numberOfLines={2}>
                   {spec.label}
                 </Text>
                 {/* À la bonne hauteur, « Type · 25 » allumé le dit déjà, juste dessous. */}

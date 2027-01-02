@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, PixelRatio, StyleSheet, View } from 'react-native';
 import type { LuminaireComplet } from '../geometry/luminaires';
 import { vignetteDuLuminaire, vignetteDuLuminaireEnCache } from '../geometry/vignetteLuminaire';
+import { estSombre, useTheme } from '../theme';
 import { apresLaPremiereImage } from '../ui/fileVignettes';
 
 export function VignetteLuminaire({
@@ -11,6 +12,7 @@ export function VignetteLuminaire({
   hauteur,
   devant = false,
   deFace = false,
+  caseClaire = false,
 }: {
   luminaire: LuminaireComplet;
   /** En points d'écran. */
@@ -20,19 +22,23 @@ export function VignetteLuminaire({
   devant?: boolean;
   /** De face plutôt que de biais. */
   deFace?: boolean;
+  /** Sa case reste claire en thème sombre : ses noirs restent noirs. */
+  caseClaire?: boolean;
 }) {
+  // En thème sombre, ses noirs se détachent de la case, comme ceux des meubles.
+  const sombre = estSombre(useTheme()) && !caseClaire;
   const finesse = Math.min(2, PixelRatio.get() || 1);
   const [lw, lh] = [Math.round(largeur * finesse), Math.round(hauteur * finesse)];
-  const [uri, setUri] = useState<string | null>(() => vignetteDuLuminaireEnCache(luminaire, lw, lh, deFace));
-  const cle = `${JSON.stringify(luminaire)}|${lw}|${lh}|${deFace}`;
+  const [uri, setUri] = useState<string | null>(() => vignetteDuLuminaireEnCache(luminaire, lw, lh, deFace, sombre));
+  const cle = `${JSON.stringify(luminaire)}|${lw}|${lh}|${deFace}|${sombre}`;
   useEffect(() => {
-    const deja = vignetteDuLuminaireEnCache(luminaire, lw, lh, deFace);
+    const deja = vignetteDuLuminaireEnCache(luminaire, lw, lh, deFace, sombre);
     if (deja) {
       setUri(deja);
       return;
     }
     let vivant = true;
-    const annuler = apresLaPremiereImage(() => vivant && setUri(vignetteDuLuminaire(luminaire, lw, lh, deFace)), devant);
+    const annuler = apresLaPremiereImage(() => vivant && setUri(vignetteDuLuminaire(luminaire, lw, lh, deFace, sombre)), devant);
     return () => {
       vivant = false;
       annuler();

@@ -81,9 +81,10 @@ describe('la consigne d’un bandeau', () => {
         actions={[]}
       />,
     );
-  it('à taille normale : une ligne, puis deux, comme avant', () => {
+  it('à taille normale : deux lignes chacun', () => {
     const t = bandeau();
-    expect(texte(t, /premier point/).props.numberOfLines).toBe(1);
+    // Deux lignes depuis le 02/01/2027 : un nom long ne se coupe plus (voir `nomsdesfiches`).
+    expect(texte(t, /premier point/).props.numberOfLines).toBe(2);
     expect(texte(t, /Les bouts/).props.numberOfLines).toBe(2);
   });
   // « 2,93 × 2,50 m / cloison en plaque de plâtre · 14 cm … » : trois lignes ne suffisaient pas.

@@ -34,7 +34,8 @@ const bandeau = (fontScale: number) => {
 it('le nom de ce qu’on pose passe à la ligne quand il a grossi', () => {
   expect(bandeau(2).numberOfLines).toBeUndefined();
   expect(bandeau(2).maxFontSizeMultiplier).toBeLessThanOrEqual(1.5);
-  expect(bandeau(1).numberOfLines).toBe(1);
+  // Deux lignes depuis le 02/01/2027 : un nom long ne se coupe plus (voir `nomsdesfiches`).
+  expect(bandeau(1).numberOfLines).toBe(2);
 });
 
 it('le nom du plan peut céder jusqu’à la même taille, grossi ou non', () => {

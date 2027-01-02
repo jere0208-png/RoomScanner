@@ -136,6 +136,7 @@ import {
 } from '../geometry/ceiling';
 import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, type DessinDeLampe } from '../geometry/lampes';
 import { nomAbrege, planFrameAngle } from '../geometry/floorplan';
+import { credencesDeFace } from '../geometry/credenceDeFace';
 import { assignOpenings } from '../geometry/scene3d';
 import {
   demiFacesDe,
@@ -8005,6 +8006,11 @@ function dessinerUneFace(
   };
   // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
   const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
+  // La crédence, sur le mur et derrière les meubles : la même qu'en 3D et que face au mur.
+  for (const q of credencesDeFace(face, ctx.objects ?? [], solY, H)) {
+    d.rect(px(q.from), py(q.base), (q.to - q.from) * scale, (q.top - q.base) * scale, mixHex(q.teinte, '#FFFFFF', 0.35), GREY_LIGHT, 0.6);
+    for (const [a, b] of q.joints) d.line(px(a.x), py(a.y), px(b.x), py(b.y), 0.35, GREY_LIGHT);
+  }
   for (const m of wallFurniture(face, avecSonNom(ctx.objects ?? [], solY, piecesNommees), solY)) {
     const haut = Math.min(m.top, H);
     const bas = Math.min(m.base, haut);
