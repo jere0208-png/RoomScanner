@@ -148,7 +148,7 @@ it('un message ne commence jamais une ligne par « : » ou « ? »', () => {
   act(() => { t = TestRenderer.create(<AstuceHote />); });
   act(() => useAstuce.getState().poser({ texte: 'Pièce posée à côté du plan. En Édition : touchez, puis glissez.' }));
   // C'est tout le texte de l'app qui suit la règle, plus ce seul message (voir `components/Texte`, neutralisé au banc).
-  expect(tenirLesSignes(mots()[0])).toBe('Pièce posée à côté du plan. En Édition\u00a0: touchez, puis glissez.');
+  expect(tenirLesSignes(mots()[0])).toBe('Pièce posée à côté du plan. En Édition\u00a0: touchez, puis\u00a0glissez.');
 });
 
 describe('un balcon entouré de murs', () => {

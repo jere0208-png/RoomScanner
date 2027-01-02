@@ -18,6 +18,7 @@ import { cameraOrbite } from '../src/geometry/maquette3d';
 import { vueDuMur } from '../src/geometry/vueDuMur';
 import { appartementExemple } from '../src/data/exemple';
 import { useScanStore } from '../src/store/scanStore';
+import { sansMotSeul } from '../src/ui/mots';
 import { largeurDuMot } from '../src/ui/feuilleDuPlan';
 
 /** Les lignes d'un texte dans `large`, et le mot qui n'y tient pas ; l'iPhone coupe aussi après un trait d'union. */
@@ -86,4 +87,11 @@ describe.each([375, 393, 402, 430, 440])('face au mur, à %i points', (width) =>
     }
     act(() => r.unmount());
   });
+});
+
+it('le dernier mot d’un message ne passe pas seul à la ligne', () => {
+  expect(sansMotSeul('Faites glisser la flèche pour tourner ce mur.')).toBe('Faites glisser la flèche pour tourner ce\u00A0mur.');
+  // Court ou long, le reste ne change pas : ni deux mots liés en un bloc qui déborde, ni un texte de trois mots.
+  expect(sansMotSeul('Plan enregistré')).toBe('Plan enregistré');
+  expect(sansMotSeul('Retirez la climatisation extraordinairement')).toBe('Retirez la climatisation extraordinairement');
 });

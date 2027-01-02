@@ -89,7 +89,7 @@ describe('l’astuce dit une chose, puis s’en va', () => {
   it('elle paraît quand on la pose', () => {
     const t = monter();
     act(() => astuce('Touchez l’interrupteur pour allumer.'));
-    expect(lu(t)).toContain('Touchez l’interrupteur pour allumer.');
+    expect(lu(t).replace(/\u00A0/g, ' ')).toContain('Touchez l’interrupteur pour allumer.');
   });
 
   it('et elle repart toute seule', () => {

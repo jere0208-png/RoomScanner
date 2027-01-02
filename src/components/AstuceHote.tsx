@@ -41,6 +41,7 @@ import { useAstuce } from '../ui/astuce';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { useFinDuScan } from '../store/finDuScan';
 import { useScanStore } from '../store/scanStore';
+import { sansMotSeul } from '../ui/mots';
 import { CroixFermer } from './CroixFermer';
 import { Presse } from './Presse';
 
@@ -336,7 +337,7 @@ export function AstuceHote() {
                 maxFontSizeMultiplier={PLAFOND_ASTUCE}
                 numberOfLines={4}
               >
-                {courante.texte}
+                {sansMotSeul(courante.texte)}
               </Text>
             </View>
             {dessous ? null : bouton}
