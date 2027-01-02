@@ -19,14 +19,13 @@
 import {
   facesDesMurs,
   segLength,
-  wallQuadsOf,
   type Pt,
   type WallSeg,
 } from './floorplan';
 import type { ObjectData } from 'react-native-room-scan';
-import { wallFace } from './electrical';
 import { assignOpenings, type P3 } from './scene3d';
 import { avecArticle } from './catalogue';
+import { memeFace } from './murEntier';
 
 // -------------------------------------------------------------- le mur
 
@@ -47,13 +46,6 @@ export interface FaceDePose {
   plafond: { x: number; h: number }[];
 }
 
-/** Deux nus confondus à cet écart près sont le même mur (m). */
-const MEME_NU = 0.015;
-/** Deux bouts de mur qui se touchent à cet écart près se suivent ; une cloison de ce côté-ci les sépare. */
-const SE_SUIVENT = 0.03;
-
-const faceBrute = (walls: WallSeg[], w: WallSeg, side: 1 | -1) => wallFace(w, wallQuadsOf(walls).get(w.id), side);
-
 /**
  * LE MUR, DU CÔTÉ DE `vers` (un point de la pièce qu'on regarde). Une cloison a
  * deux faces : c'est le regard qui choisit, pas le sens du trait.
@@ -67,35 +59,7 @@ export function faceDePose(
   const w = walls.find((x) => x.id === murId);
   if (!w || w.type !== 'wall' || segLength(w) < 1e-3) return null;
   const cote = (-(w.b.z - w.a.z) * (vers.x - w.a.x) + (w.b.x - w.a.x) * (vers.z - w.a.z)) >= 0 ? 1 : -1;
-  const f = faceBrute(walls, w, cote);
-  const s = (p: Pt) => (p.x - f.A.x) * f.ux + (p.z - f.A.z) * f.uz;
-  const loin = (p: Pt) => Math.abs((p.x - f.A.x) * f.nx + (p.z - f.A.z) * f.nz);
-  let [x0, x1, haut] = [0, f.len, w.height];
-  const murs = [w.id];
-  // Ce qui prolonge ce nu sans rupture.
-  const reste = walls.flatMap((x) => {
-    if (x === w || x.type !== 'wall' || segLength(x) < 1e-3) return [];
-    return ([1, -1] as const).flatMap((c) => {
-      const g = faceBrute(walls, x, c);
-      if (g.nx * f.nx + g.nz * f.nz < 0.9995 || loin(g.A) > MEME_NU || loin(g.B) > MEME_NU) return [];
-      return [{ id: x.id, x0: s(g.A), x1: s(g.B), h: x.height }];
-    });
-  });
-  for (let encore = true; encore; ) {
-    encore = false;
-    for (let i = 0; i < reste.length; i++) {
-      const r = reste[i];
-      if (r.x0 > x1 + SE_SUIVENT || r.x1 < x0 - SE_SUIVENT) continue;
-      // Entièrement dedans : un mur confondu, il n'ajoute rien.
-      x0 = Math.min(x0, r.x0);
-      x1 = Math.max(x1, r.x1);
-      haut = Math.min(haut, r.h);
-      murs.push(r.id);
-      reste.splice(i, 1);
-      encore = true;
-      break;
-    }
-  }
+  const { f, x0, x1, haut, murs } = memeFace(walls, w, cote);
   const A = { x: f.A.x + f.ux * x0, z: f.A.z + f.uz * x0 };
   const len = x1 - x0;
   return { mur: w.id, murs, A, ux: f.ux, uz: f.uz, nx: f.nx, nz: f.nz, len, plafond: profilDuPlafond(A, f, len, haut, plafond) };

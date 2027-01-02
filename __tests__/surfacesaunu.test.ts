@@ -161,8 +161,9 @@ describe('l’écran tape et lit au nu', () => {
     expect(editeur).toMatch(/\[w\.id, longueurCotee\(walls, w, parts\)\]/);
     expect(editeur).toMatch(/const tout = longueurs\.get\(w\.id\);/);
     // Posée ou sous le doigt, la cote passe par la même règle : la pièce du côté où elle s'écrit.
-    expect(editeur).toMatch(/longueur=\{longueurDuCote\(w, pose\)\}/);
-    expect(editeur).toMatch(/longueur=\{longueurDuCote\(mur, poseDuMur\)\}/);
+    expect(editeur).toMatch(/longueur=\{longueurEcrite\(m, pose\)\}/);
+    expect(editeur).toMatch(/\(e \? longueurDuMur\(walls, e, parts\) : longueurDuCote\(w, pose\)\)/);
+    expect(editeur).toMatch(/longueur=\{murTenu \? sienne : longueurDuCote\(mur, poseDuMur\)\}/);
     expect(editeur).toMatch(/return laSienne \? longueurCotee\(walls, w, \[laSienne\]\) : tout;/);
     // L'étendue au nu, écrite au même endroit posée et sous le doigt.
     expect(editeur).toMatch(/const e = etendueDeLaPiece\(s\);/);

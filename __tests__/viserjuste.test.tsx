@@ -28,7 +28,7 @@ import type { Pt, WallSeg } from '../src/geometry/floorplan';
 import { pocheDesMurs } from '../src/geometry/poche';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
-import { geste, traceSousLeDoigt } from '../tools/epreuves/doigtDansLaToile';
+import { geste } from '../tools/epreuves/doigtDansLaToile';
 import { aLEcran } from '../tools/epreuves/feuille';
 
 type P = { x: number; y: number };
@@ -95,8 +95,6 @@ function monter(scene: { walls: WallSeg[]; openings: WallSeg[]; objects?: unknow
     const hote = arbre!.root.findAll((n) => typeof n.props.onTouchStart === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
     act(() => hote.props.onTouchStart({ nativeEvent: { pageX: p.x, pageY: p.y, locationX: p.x, locationY: p.y, touches: [1] } }));
     pris.length = 0;
-    // Un mur percé se touche par ses retours : un bout de mur à la fois.
-    if (traceSousLeDoigt(arbre!.root, p)?.props.accessibilityLabel === 'Retour de mur') return 'mur';
     act(() => geste(arbre!.root, p)?.());
     return pris.filter((x) => x !== 'rien').pop() ?? 'rien';
   };
@@ -137,8 +135,8 @@ describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_,
     // À côté, dans le noir du mur : le mur en Édition, et jamais la fenêtre quand le doigt est vraiment loin d'elle.
     for (const s of [-1, 1]) {
       const p = vers(d.en(s * (d.demi + 5 / echelle), 0));
-      if (editable) expect(poser(p)).toBe('mur');
-      expect(poser(vers(d.en(s * (d.demi + 30 / echelle), 0)))).toBe(editable ? 'mur' : 'rien');
+      if (editable) expect(poser(p)).toBe(`mur:${cote}`);
+      expect(poser(vers(d.en(s * (d.demi + 30 / echelle), 0)))).toBe(editable ? `mur:${cote}` : 'rien');
     }
   });
 });

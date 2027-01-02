@@ -39,7 +39,11 @@ export function LampeBar({ id, ligne, styles, onModele, onFermer }: {
   const centrer = () => {
     const st = useScanStore.getState();
     if (applique && mur) {
-      st.moveFixture(applique.id, Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z) / 2, applique.height);
+      // Au milieu du mur entier, d'un angle de la pièce à l'autre.
+      st.surLeMur(mur.id, roomId, (la) => {
+        const ici = la.walls.find((w) => w.id === mur.id)!;
+        la.moveFixture(applique.id, Math.hypot(ici.b.x - ici.a.x, ici.b.z - ici.a.z) / 2, applique.height);
+      });
     } else if (cl && part) {
       const n = lampes.length;
       const milieu = { x: lampes.reduce((t, x) => t + x.at.x, 0) / n, z: lampes.reduce((t, x) => t + x.at.z, 0) / n };

@@ -274,7 +274,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -282,6 +282,7 @@ import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { suivreLesMursBouges } from '../geometry/suivreLeMur';
 import { avancerLaLigne, portesDeliees, seDefait } from '../geometry/longueurSure';
+import { accoleesAuMur, dUnSeulTenant, enMorceaux, ligneDuMur, longueurDuMur, murEntier, recouper, type MurEntier } from '../geometry/murEntier';
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
@@ -5610,6 +5611,23 @@ export interface ScanState {
    */
   moveWall: (id: string, dx: number, dz: number, aimant?: boolean, cle?: string) => void;
   /**
+   * BOUGE LE MUR ENTIER, d'un angle à l'autre (voir `geometry/murEntier`), vu de la
+   * pièce `vuDe`. Ce qui y tient part avec lui, pièces accolées comprises ; celle
+   * qui n'en a pas la place s'adapte, et l'app le dit.
+   */
+  bougerLeMur: (id: string, dx: number, dz: number, vuDe?: string | null, cle?: string) => void;
+  /** La longueur du mur entier, lue dans la pièce d'où on le regarde : il grandit vers la droite, ou vers le bas, comme `setWallLength`. */
+  coterLeMurEntier: (id: string, longueur: number, vuDe?: string | null) => void;
+  /** L'épaisseur du mur entier. La face de la pièce d'où on le regarde ne bouge pas. */
+  setEpaisseurDuMur: (id: string, epaisseur: number, vuDe?: string | null) => void;
+  /** Le même geste sur chaque morceau d'un mur, sous un seul « Annuler ». */
+  surChaqueMorceau: (ids: readonly string[], cle: string, geste: (st: ScanState, id: string) => void) => void;
+  /**
+   * UN GESTE SUR LE MUR ENTIER : il le trouve d'un seul trait, sous le nom `id`,
+   * avec ce qui y est posé ; puis chaque chose retourne sur son morceau.
+   */
+  surLeMur: <T>(id: string, vuDe: string | null | undefined, geste: (st: ScanState) => T) => T;
+  /**
    * DESSOUDE UN MUR DE SES VOISINS.
    *
    * Deux murs qui partagent un point bougent ensemble : c'est ce qu'il faut
@@ -6150,7 +6168,8 @@ function rangerLeTableau(t: TableauExistant): TableauExistant {
   Tant qu'il est posé, les actions lisent et écrivent CETTE copie de l'état,
   et l'historique ne retient rien : voir `simuler`, plus bas.
 */
-let essaiABlanc: { etat: ScanState; ecrit: boolean } | null = null;
+type Essai = { etat: ScanState; ecrit: boolean; cle?: string };
+let essaiABlanc: Essai | null = null;
 
 /** Ce que porte l'identifiant d'une pièce posée à côté : son niveau, et la marque de son passage (voir `empilerUnReleve`). */
 const PASSAGE_POSE = /^(room--?\d+-p[0-9a-z]+(?:-[0-9a-z]+)*)-\d+$/;
@@ -6331,6 +6350,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       aPousse = false;
       resteSurPlace = [];
       coteVisee = null;
+      accolees = null;
       try {
         geste(...args);
       } finally {
@@ -6358,6 +6378,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           });
         }
       }
+      emmenerLesAccolees(depart);
       // L'épaisseur seule change : la face côté pièce ne bouge pas.
       if (typeof args[4] === 'string' && args[4].startsWith('epaisseur:')) return;
       garderLesBalcons(depart, cotee ? (args[0] as string) : null);
@@ -6481,10 +6502,106 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const baies = depart.openings.filter((o) => perceeDans(o, mur, depart.walls));
       astuce(longueurInchangee(longueur, baies.some((o) => segLength(o) > longueur)), { icone: 'cotes', famille: 'historique' });
     };
+  /** UN MUR BOUGÉ N'OUVRE AUCUNE PIÈCE : plutôt qu'un plan faux, il reste où il est, et l'app le dit. */
+  const fermees = (st: ScanState) => roomParts(st.walls, st.rooms).filter((p) => p.surface?.exact).length;
+  /** Les baies qui ne sont plus dans un mur. */
+  const enLAir = (st: ScanState) =>
+    st.openings.filter((o) => !st.walls.some((w) => niveauDe(w) === niveauDe(o) && [o.a, o.b].every((p) => pointOnSeg(p, w.a, w.b).dist < 0.05))).length;
+  const sansRienOuvrir =
+    <A extends [string, ...unknown[]]>(geste: (...args: A) => void, mot: string | null = MUR_RESTE) =>
+    (...args: A) => {
+      const depart = getVrai();
+      geste(...args);
+      const la = getVrai();
+      if (essaiABlanc || gesteEnCours > 0) return;
+      if (la.walls !== depart.walls && fermees(la) >= fermees(depart) && enLAir(la) <= enLAir(depart)) return;
+      const { walls, rooms, openings, objects, fixtures, photos, ceiling, notes, mesures } = depart;
+      rendreLEtat({ walls, rooms, openings, objects, fixtures, photos, ceiling, notes, mesures });
+      if (mot) astuce(mot, { icone: 'murs', famille: 'historique' });
+    };
+  /** Le mur réuni a fait son geste : ses morceaux reprennent leurs noms, leur rang, et leurs pièces. */
+  const rendreSesMorceaux = (avant: ScanState, walls: WallSeg[], e: MurEntier) => {
+    const rang = new Map(avant.walls.map((x, i) => [x.id, i]));
+    const suivies = new Map(get().rooms.map((r) => [r.id, r]));
+    const siens = new Map(avant.rooms.map((r) => [r.id, (r.wallIds ?? []).filter((x) => e.ids.includes(x))]));
+    set({
+      walls: [...walls].sort((p, q) => (rang.get(p.id) ?? Infinity) - (rang.get(q.id) ?? Infinity) || 0),
+      rooms: avant.rooms.map((r) => {
+        const v = suivies.get(r.id);
+        return v && e.ids.length > 1 && v.wallIds?.includes(e.mur.id)
+          ? { ...v, wallIds: v.wallIds.flatMap((x) => (x === e.mur.id ? siens.get(r.id) ?? [x] : [x])) }
+          : v ?? r;
+      }),
+      dirty: true,
+    });
+  };
+  /** D'un seul trait le temps du geste : coter le dernier morceau poussait tout le logement, sauf la pièce accolée. */
+  const coterSesMorceaux = (id: string, ecart: number, e: MurEntier) =>
+    sansTraceSiRien(
+      sansRienOuvrir(
+        suivreLesMurs<[string]>((mur) => {
+          const st = get();
+          pushHistory(`setWallLength:${mur}`);
+          dansLeMemeGeste(() => {
+            const uni = dUnSeulTenant(st, e);
+            set({ walls: uni.walls, rooms: uni.rooms });
+            const jeu = jeuDuNiveau(get(), niveauDe(e.mur));
+            const auNu = !!e.mur.auNu;
+            get().setWallLength(mur, longueurCotee(jeu.walls, e.mur, roomParts(jeu.walls, jeu.rooms)) + ecart, { auNu });
+            const long = get().walls;
+            const walls = recouper(st.walls, long, e, { x: 0, z: 0 }, new Set());
+            if (walls) {
+              rendreSesMorceaux(st, walls, e);
+              // Accolée à lui, une pièce s'est élargie avec lui : ça se dit.
+              const accolees = st.rooms.filter((r) => r.id !== e.piece && r.wallIds?.some((x) => e.ids.includes(x))).map((r) => r.id);
+              resteSurPlace = [...new Set([...resteSurPlace, ...accolees])];
+              // Ses prises se comptent sur le mur entier : sur leur seul morceau, l'une d'elles glissait de toute la différence.
+              let de = 0;
+              const neuf = { ...e, morceaux: e.morceaux.map((m) => ({ ...m, de, a: (de += segLength(walls.find((x) => x.id === m.id)!)) })) };
+              const tenues = new Map(enMorceaux(appareilsQuiSuivent(uni.walls, long, uni.fixtures.filter((f) => f.wallId === e.mur.id)), neuf).map((f) => [f.id, f]));
+              set({ fixtures: get().fixtures.map((f) => tenues.get(f.id) ?? f) });
+            } else set({ walls: st.walls, rooms: st.rooms, openings: st.openings });
+          });
+        }),
+        null,
+      ),
+    )(id);
   /** D'où part le mur coté, et où sa cote l'amène. */
   let coteVisee: { fixe: Pt; but: Pt; tapee: number } | null = null;
   /** Elle n'a pas pu : ces pièces d'au-delà paient la différence, et l'app le dit. */
   let resteSurPlace: string[] = [];
+  /** Les pièces parties d'un bloc avec le mur bougé, leurs murs à elles, et de combien. Voir `bougerLeMur`. */
+  let accolees: { pieces: ReadonlySet<string>; murs: ReadonlySet<string>; pas: Pt } | null = null;
+  /** Ses murs ont suivi ; ce que la pièce accolée contient part avec elle, à la même place dedans. */
+  const emmenerLesAccolees = (avant: ScanState) => {
+    if (!accolees) return;
+    const { pieces, murs, pas } = accolees;
+    const st = getVrai();
+    const glisse = (p: Pt): Pt => ({ x: p.x + pas.x, z: p.z + pas.z });
+    const n = niveauDe(avant.walls.find((w) => murs.has(w.id)));
+    const duNiveau = avant.walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+    const sols = roomParts(avant.walls, avant.rooms).flatMap((p) => (pieces.has(p.roomId) && p.surface ? [p.surface.pts] : []));
+    const dedans = (x: { niveau?: number }, ...pts: Pt[]) => niveauDe(x) === n && sols.some((c) => pts.every((p) => pointInPolygon(p, c)));
+    const baies = new Map(
+      avant.openings.flatMap((o) => {
+        const hote = niveauDe(o) === n ? duNiveau.find((w) => perceeDans(o, w, duNiveau)) : undefined;
+        return hote && murs.has(hote.id) ? [[o.id, { ...o, a: glisse(o.a), b: glisse(o.b) }] as const] : [];
+      }),
+    );
+    const prises = new Map(avant.fixtures.filter((f) => murs.has(f.wallId)).map((f) => [f.id, f]));
+    const meubles = new Map(avant.objects.filter((o) => pieces.has(roomOf(o))).map((o) => [o.id, o]));
+    set({
+      openings: st.openings.map((o) => baies.get(o.id) ?? o),
+      fixtures: st.fixtures.map((f) => prises.get(f.id) ?? f),
+      objects: st.objects.map((o) => {
+        const v = meubles.get(o.id);
+        return v ? { ...o, transform: v.transform.map((t, i) => (i === 12 ? t + pas.x : i === 14 ? t + pas.z : t)) } : o;
+      }),
+      ceiling: st.ceiling.map((cl) => (pieces.has(cl.roomId ?? '') ? avecSaTrace(avant.ceiling.find((x) => x.id === cl.id) ?? cl, glisse) : cl)),
+      notes: st.notes.map((x) => (dedans(x, x.at) ? { ...x, at: glisse(x.at) } : x)),
+      mesures: st.mesures.map((x) => (dedans(x, x.a, x.b) ? { ...x, a: glisse(x.a), b: glisse(x.b) } : x)),
+    });
+  };
   /**
    * LE BALCON SUIT LA FAÇADE, il ne la paie pas : la chambre agrandie de quarante
    * centimètres laissait un balcon de 0,80 au lieu de 1,20, sans un mot. Il se
@@ -6653,7 +6770,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   let pointsFondus = 0;
   const pushHistory = (key: string) => {
     // Un essai à blanc ne laisse pas de trace : voir `simuler`.
-    if (essaiABlanc || suiteDuGeste) return;
+    if (essaiABlanc || suiteDuGeste) {
+      // Le geste, lui, dit son nom : `surLeMur` le pose pour de vrai ensuite.
+      if (essaiABlanc) essaiABlanc.cle ??= key;
+      return;
+    }
     const now = Date.now();
     /*
       LA FUSION NE VAUT QUE POUR LES GESTES CONTINUS.
@@ -10915,6 +11036,109 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           get().moveWall(id, u.z * dedans * recul, -u.x * dedans * recul, false, `epaisseur:${id}`);
         }
       }
+    },
+
+    coterLeMurEntier: (id, longueur, vuDe) => {
+      const st = get();
+      const w = st.walls.find((x) => x.id === id);
+      if (!w || !sontFinis(longueur) || longueur <= 0) return;
+      const jeu = jeuDuNiveau(st, niveauDe(w));
+      const parts = roomParts(jeu.walls, jeu.rooms);
+      const e = murEntier(jeu.walls, parts, id, vuDe);
+      if (!e) return;
+      // `setWallLength` compte sur la plus longue des deux faces ; on a tapé celle de cette pièce-ci.
+      const ecart = longueur - longueurDuMur(jeu.walls, e, parts);
+      if (e.ids.length < 2) return get().setWallLength(id, longueurCotee(jeu.walls, w, parts) + ecart, { auNu: !!w.auNu });
+      if (Math.abs(ecart) < 1e-6) return;
+      coterSesMorceaux(id, ecart, e);
+      if (get().walls !== st.walls) return;
+      // D'un seul trait, une pièce s'ouvrirait. Son dernier morceau seul, alors : tout ce qui est au-delà se pousse. Sinon rien, et l'app le dit.
+      const aBouge = Math.abs(e.mur.b.x - e.mur.a.x) >= Math.abs(e.mur.b.z - e.mur.a.z) ? e.mur.a.x > e.mur.b.x : e.mur.a.z > e.mur.b.z;
+      const bout = jeu.walls.find((x) => x.id === e.morceaux[aBouge ? 0 : e.morceaux.length - 1].id)!;
+      const cible = longueurCotee(jeu.walls, bout, parts) + ecart;
+      const poses = pointsPoses;
+      if (cible > 0.1) get().setWallLength(bout.id, cible, { auNu: !!bout.auNu });
+      const apres = jeuDuNiveau(get(), niveauDe(w));
+      const ps = roomParts(apres.walls, apres.rooms);
+      const la = murEntier(apres.walls, ps, id, vuDe);
+      if (la && Math.abs(longueurDuMur(apres.walls, la, ps) - longueur) < 0.006 && fermees(get()) >= fermees(st) && enLAir(get()) <= enLAir(st)) return;
+      if (get().walls !== st.walls) {
+        for (let k = pointsPoses - poses; k > 0; k--) history.pop();
+        pointsPoses = poses;
+        lastKey = '';
+        rendreLEtat({ ...st, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+      }
+      useAstuce.getState().retirer('historique');
+      astuce(longueurInchangee(longueur, false), { icone: 'cotes', famille: 'historique' });
+    },
+
+    setEpaisseurDuMur: (id, epaisseur, vuDe) => {
+      const st = get();
+      const w = st.walls.find((x) => x.id === id);
+      if (!w || !sontFinis(epaisseur) || epaisseur <= 0) return;
+      const jeu = jeuDuNiveau(st, niveauDe(w));
+      const parts = roomParts(jeu.walls, jeu.rooms);
+      const e = murEntier(jeu.walls, parts, id, vuDe);
+      if (!e || e.ids.length < 2) return get().setEpaisseurMur(id, epaisseur);
+      const avant = epaisseurDe(w);
+      get().surChaqueMorceau(e.ids, `epaisseur:${id}`, (la, un) => {
+        // Un par un, chacun reculerait de son côté : ils prennent leur épaisseur, puis le mur recule d'un bloc.
+        const auNu = la.walls.find((x) => x.id === un)!.auNu;
+        set({ walls: la.walls.map((x) => (x.id === un ? { ...x, auNu: undefined } : x)) });
+        get().setEpaisseurMur(un, epaisseur);
+        if (auNu) set({ walls: get().walls.map((x) => (x.id === un ? { ...x, auNu } : x)) });
+      });
+      // La même règle que `setEpaisseurMur` : en façade, il s'épaissit vers le dehors ; entre deux pièces, des deux côtés.
+      const partage = (un: string) => jeu.rooms.filter((r) => r.wallIds?.includes(un)).length > 1;
+      if (!w.auNu || e.ids.every(partage) || ligneDuMur(jeu.walls, parts, id, vuDe)!.ids.length !== e.ids.length) return;
+      const neuve = epaisseurDe(get().walls.find((x) => x.id === id)!);
+      const L = segLength(w);
+      const recul = ((neuve - avant) / 2) * e.cote;
+      dansLeMemeGeste(() => get().bougerLeMur(id, ((w.b.z - w.a.z) / L) * recul, (-(w.b.x - w.a.x) / L) * recul, vuDe, `epaisseur:${id}`));
+    },
+
+    surChaqueMorceau: sansTraceSiRien<Parameters<ScanState['surChaqueMorceau']>>((ids, cle, geste) => {
+      pushHistory(cle);
+      dansLeMemeGeste(() => {
+        for (const id of ids) if (get().walls.some((w) => w.id === id)) geste(get(), id);
+      });
+    }),
+
+    surLeMur: (id, vuDe, geste) => {
+      const depart = get();
+      const w = depart.walls.find((x) => x.id === id);
+      const jeu = w && jeuDuNiveau(depart, niveauDe(w));
+      const e = jeu ? murEntier(jeu.walls, roomParts(jeu.walls, jeu.rooms), id, vuDe) : null;
+      if (!e || e.ids.length < 2 || essaiABlanc) return geste(depart);
+      const uni = dUnSeulTenant(depart, e);
+      const essai: Essai = { etat: uni, ecrit: false };
+      let rendu: ReturnType<typeof geste>;
+      essaiABlanc = essai;
+      try {
+        rendu = geste(uni);
+      } finally {
+        essaiABlanc = null;
+      }
+      const { etat } = essai;
+      if (!essai.ecrit) return rendu;
+      // Ce que le geste n'a pas touché reste l'objet d'avant ; le reste retourne sur son morceau.
+      const rendre = <T extends { id: string; wallId: string; along: number; side?: 1 | -1 }>(avant: T[], reunis: T[], apres: T[]): T[] => {
+        const tels = new Map(reunis.map((x, i) => [x, avant[i]]));
+        return apres.map((x) => tels.get(x) ?? enMorceaux([x], e)[0]);
+      };
+      if (essai.cle) pushHistory(essai.cle);
+      const { openings, objects, ceiling, pendingJoin } = etat;
+      set({
+        pendingJoin,
+        openings,
+        objects,
+        ceiling,
+        fixtures: etat.fixtures === uni.fixtures ? depart.fixtures : rendre(depart.fixtures, uni.fixtures, etat.fixtures),
+        photos: etat.photos === uni.photos ? depart.photos : rendre(depart.photos, uni.photos, etat.photos),
+        ...(etat.rooms === uni.rooms ? {} : { rooms: etat.rooms.map((r, i) => (uni.rooms[i] === r ? depart.rooms[i] : { ...r, wallIds: depart.rooms.find((x) => x.id === r.id)?.wallIds ?? r.wallIds })) }),
+        dirty: true,
+      });
+      return rendu;
     },
 
     setNatureMur: (id, nature) => {
@@ -15270,6 +15494,56 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
     }),
+
+    bougerLeMur: sansTraceSiRien(sansRienOuvrir(suivreLesMurs<Parameters<ScanState['bougerLeMur']>>((id, dx, dz, vuDe, cle) => {
+      if (!sontFinis(dx, dz) || Math.hypot(dx, dz) < 1e-9) return;
+      const st = get();
+      const w = st.walls.find((x) => x.id === id);
+      if (!w) return;
+      const jeu = jeuDuNiveau(st, niveauDe(w));
+      const parts = roomParts(jeu.walls, jeu.rooms);
+      const vu = murEntier(jeu.walls, parts, id, vuDe);
+      const ligne = ligneDuMur(jeu.walls, parts, id, vuDe);
+      if (!vu || !ligne) return;
+      // D'équerre : le long de lui-même, un mur ne va nulle part.
+      const L = segLength(w);
+      const n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
+      const d = dx * n.x + dz * n.z;
+      const pas = { x: n.x * d, z: n.z * d };
+      const avec = accoleesAuMur(jeu.walls, jeu.rooms, ligne, vu);
+      const ici = new Set(avec.pieces);
+      // Au large, la pièce accolée part d'un bloc ; contre une autre, elle cède, et l'app le dit.
+      const sols = parts.filter((p) => (p.surface?.pts.length ?? 0) >= 3);
+      const gene = sols.some((p) => {
+        if (!ici.has(p.roomId)) return false;
+        const la = p.surface!.pts.map((q) => ({ x: q.x + pas.x, z: q.z + pas.z }));
+        // Celles d'en face, sur ce mur, se retirent avec lui.
+        return sols.some((q) => !ici.has(q.roomId) && !q.walls.some((x) => ligne.ids.includes(x.id)) && seChevauchent(la, q.surface!.pts, 0.02) && !seChevauchent(p.surface!.pts, q.surface!.pts, 0.02));
+      });
+      const portes = gene ? new Set<string>() : avec.murs;
+      pushHistory(cle ?? `moveWall:${id}`);
+      dansLeMemeGeste(() => {
+        const uni = dUnSeulTenant(st, ligne);
+        // Les accolées se remettent après, d'un bloc : elles ne décident pas où va le coin des autres.
+        const parties = new Set(portes.size > 0 ? avec.pieces : []);
+        set({ walls: uni.walls.filter((x) => !portes.has(x.id)), rooms: uni.rooms.filter((r) => !parties.has(r.id)) });
+        get().moveWall(id, pas.x, pas.z, false, cle);
+        const apres = get();
+        const la = apres.walls.find((x) => x.id === id);
+        // Sur un mur de biais, le coin glisse : l'accolée du coin va avec lui.
+        const coin = (['a', 'b'] as const).find((k) => st.walls.some((x) => portes.has(x.id) && [x.a, x.b].some((p) => Math.hypot(p.x - ligne.mur[k].x, p.z - ligne.mur[k].z) < 1e-3)));
+        const leur = coin && la ? { x: la[coin].x - ligne.mur[coin].x, z: la[coin].z - ligne.mur[coin].z } : pas;
+        const walls = la && recouper(st.walls, [...apres.walls, ...st.walls.filter((x) => portes.has(x.id))], ligne, leur, portes);
+        if (!walls) {
+          // Il n'y a plus la place de l'un de ses morceaux : le mur reste où il est.
+          set({ walls: st.walls, rooms: st.rooms, openings: st.openings });
+          return;
+        }
+        rendreSesMorceaux(st, walls, ligne);
+        if (portes.size > 0) accolees = { pieces: parties, murs: portes, pas: leur };
+        else if (gene) resteSurPlace = avec.pieces;
+      });
+    }))),
 
     /*
       L'ANGLE SE POSE, IL NE S'ACCUMULE PAS.

@@ -109,8 +109,9 @@ const avecSesCotes = (id: string) => () => {
   act(() => bouton('Mesures du meuble').pop()!.props.onPress());
 };
 const leRetour = () => {
-  // Un bout de maçonnerie d'un mur percé : il se choisit dans le plan lui-même.
-  act(() => editeur().findAllByType(Polygon).filter((p) => typeof p.props.onLongPress === 'function')[0].props.onPress());
+  // Un bout de maçonnerie : le mur touché est entier, « Une partie » s'y demande.
+  act(() => editeur().findAllByType(Polygon).filter((p) => p.props.accessibilityLabel === 'Mur')[0].props.onPress());
+  act(() => bouton('Une partie du mur').pop()!.props.onPress());
 };
 
 describe.each([

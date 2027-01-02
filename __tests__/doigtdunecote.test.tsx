@@ -33,9 +33,15 @@ const monter = (props: Record<string, unknown> = {}) => {
 };
 const cibles = (debut: string) => t.root.findAll((n) => typeof n.type !== 'string' && cle(n).startsWith(debut));
 
+/** Un mur rangé en plusieurs traits a une cote par pièce, `mur@pièce` : c'est de cette pièce-là qu'on le prend. */
+const memeMurQue = (pris: string | undefined, cote: string) => {
+  const [id, piece] = cote.split('@');
+  expect(pris?.split('@').slice(0, piece ? 2 : 1)).toEqual(piece ? [id, piece] : [id]);
+};
+
 it('autour de chaque cote, douze points de plus choisissent encore son mur', () => {
-  const choisis: (string | null)[] = [];
-  monter({ onSelectWall: (id: string | null) => choisis.push(id) });
+  const choisis: string[] = [];
+  monter({ onSelectWall: (...mur: (string | null)[]) => choisis.push(mur.slice(0, 2).join('@')) });
   const autour = cibles('autour-cote-');
   expect(autour.length).toBeGreaterThan(3);
   expect(autour.map((n) => cle(n).slice(12)).sort()).toEqual(cibles('doigt-cote-').map((n) => cle(n).slice(11)).sort());
@@ -46,7 +52,7 @@ it('autour de chaque cote, douze points de plus choisissent encore son mur', () 
     // À l'ouverture, l'encre vaut 1 : une unité de la feuille est un point d'écran.
     expect([large.width - juste.width, large.height - juste.height]).toEqual([expect.closeTo(24), expect.closeTo(24)]);
     act(() => n.props.onPress());
-    expect(choisis.pop()).toBe(id);
+    memeMurQue(choisis.pop(), id);
   }
 });
 
@@ -73,10 +79,10 @@ it('en lecture, une cote se lit et ne se touche pas', () => {
 });
 
 it('deux tolérances qui se recouvrent : la cote la plus proche du doigt gagne, pas la dernière peinte', () => {
-  const choisis: (string | null)[] = [];
+  const choisis: string[] = [];
   // Sans baie : une fenêtre à treize points du doigt passe avant le mur, et c'est voulu.
   act(() => useScanStore.setState({ openings: [] }));
-  monter({ onSelectWall: (id: string | null) => choisis.push(id) });
+  monter({ onSelectWall: (...mur: (string | null)[]) => choisis.push(mur.slice(0, 2).join('@')) });
   const hote = t.root.findAll((n) => typeof n.props.onTouchStart === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
   const autour = cibles('autour-cote-');
   for (const visee of autour) {
@@ -88,7 +94,7 @@ it('deux tolérances qui se recouvrent : la cote la plus proche du doigt gagne, 
     // Quelle que soit la cible qui a reçu l'appui.
     for (const recue of autour) {
       act(() => recue.props.onPress());
-      expect(choisis.pop()).toBe(cle(visee).slice(12));
+      memeMurQue(choisis.pop(), cle(visee).slice(12));
     }
   }
 });

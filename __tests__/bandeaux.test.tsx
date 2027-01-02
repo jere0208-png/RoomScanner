@@ -634,7 +634,8 @@ describe('l’écran des résultats', () => {
     */
     expect(vu).toMatch(/\d,\d{2} × \d,\d{2} m/);
     expect(vu).not.toContain('Coter');
-    expect(vu).not.toContain('Hauteur');
+    // Le bout touché ne la porte plus (02/01/2027) : on touche le mur entier, elle est dans sa carte.
+    expect(vu).toContain('Hauteur');
     /*
       AUCUN MOT DANS LA RANGEE — mais le MENU du mur garde les siens.
 
@@ -838,27 +839,32 @@ describe('l’écran des résultats', () => {
     expect(tree.root.findAll((n) => n.props?.accessibilityLabel === 'Tourner le mur')).toHaveLength(0);
   });
 
-  it('ouvre le bandeau d’un retour, avec la hauteur de son mur', () => {
+  it('touché entre un coin et une porte, c’est le mur entier ; « Une partie » se demande, avec sa hauteur', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    // Les retours sont les seuls polygones transparents qui répondent au
-    // doigt : le reste du plan est plein, ou ne répond pas.
-    const retour = tree.root
+    // Les bouts de mur sont les seuls polygones transparents qui répondent au doigt.
+    const bout = tree.root
       .findAllByType(Polygon)
       .find(
         (n) =>
           n.props.fill === 'transparent' &&
           typeof n.props.onPress === 'function',
       );
-    expect(retour).toBeDefined();
-    act(() => retour!.props.onPress());
+    expect(bout).toBeDefined();
+    act(() => bout!.props.onPress());
+    expect(textes(tree)).toMatch(/\d,\d{2} × \d,\d{2} m/);
+    expect(textes(tree)).not.toMatch(/retour/i);
+    act(() => bouton(tree, 'Une partie du mur')!.props.onPress());
     const vu = textes(tree);
-    expect(vu).toContain('retour');
-    expect(vu).toContain('sous plafond');
+    expect(vu).toMatch(/une partie · \d,\d{2} m de haut/);
     expect(vu).toContain('Hauteur');
+    // « Mur entier » est écrit dessous : aucune note n'a à l'expliquer.
+    expect(vu).toContain('Mur entier');
+    act(() => bouton(tree, 'Tout le mur')!.props.onPress());
+    expect(textes(tree)).toMatch(/\d,\d{2} × \d,\d{2} m/);
   });
 
   /**
@@ -889,41 +895,6 @@ describe('l’écran des résultats', () => {
     expect(platDe(rangee!).opacity).toBe(0);
     // Et la carte s'arrête avant la colonne de droite.
     expect(carte.right ?? 0).toBeGreaterThanOrEqual(50);
-  });
-
-  /**
-   * LA CONSIGNE DU RETOUR VIT DANS SA CARTE.
-   *
-   * Elle avait son bandeau en haut du plan, sous les pastilles, qui la
-   * recouvraient à moitié (capture du patron). Et l'appui long reste
-   * prenable : un tiers de seconde, au-delà le doigt a bougé.
-   */
-  it('prend le mur entier d’un bouton dans la carte du retour, et rend l’appui long prenable', () => {
-    const tree = monter();
-    act(() => bouton(tree, 'Édition')!.props.onPress());
-    act(() => {
-      jest.advanceTimersByTime(500);
-    });
-    const retour = tree.root
-      .findAll((n) => typeof n.props?.onLongPress === 'function')
-      .find((n) => n.props.strokeWidth === 6);
-    expect(retour).toBeDefined();
-    expect(retour!.props.delayLongPress).toBeLessThanOrEqual(400);
-    act(() => retour!.props.onPress());
-    const carte = carteFixe(tree);
-    expect(carte).toBeDefined();
-    const lus = carte!.findAllByType(Text).map((n) => String(n.props.children));
-    // « Mur entier » est écrit dessous : la note n'explique plus l'appui long.
-    expect(lus).toContain('Mur entier');
-    expect(lus.some((t) => /appui long/.test(t))).toBe(false);
-    // Plus de bandeau d'astuce posé en haut du plan.
-    expect(
-      tree.root.findAll(
-        (n) => typeof n.type === 'string' && platDe(n).maxWidth === 230 && typeof platDe(n).top === 'number',
-      ),
-    ).toHaveLength(0);
-    // Et la carte du retour sait prendre le mur entier, d'un appui.
-    expect(carte!.findAll((n) => n.props?.accessibilityLabel === 'Tout le mur').length).toBeGreaterThan(0);
   });
 
   /*
@@ -2265,7 +2236,7 @@ describe('une ouverture qu’on vient de poser', () => {
     expect(plan().selectedOpeningId).toBe(neuve.id);
     expect(plan().selectedWallId).toBeNull();
     // Le bout de mur se redessine autour d'elle : elle reste choisie.
-    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.2 }));
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.2, longueur: 1 }));
     act(() => plan().onPierChange(null));
   });
 
@@ -2273,9 +2244,9 @@ describe('une ouverture qu’on vient de poser', () => {
     const tree = monter();
     const plan = () => tree.root.findByType(FloorplanEditor).props;
     const mur = SNAPSHOT_WALLS[0];
-    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.5 }));
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.5, longueur: 1 }));
     act(() => plan().onSelectOpening(SNAPSHOT_OPENINGS[0].id));
-    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.2 }));
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.2, longueur: 1 }));
     expect(plan().selectedOpeningId).toBe(SNAPSHOT_OPENINGS[0].id);
   });
 });
@@ -2286,7 +2257,7 @@ describe('une pièce demandée depuis un bout de mur', () => {
     const plan = () => tree.root.findByType(FloorplanEditor).props;
     const mur = SNAPSHOT_WALLS[0];
     const jeton = plan().retourEfface;
-    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.3 }));
+    act(() => plan().onPierChange({ wallId: mur.id, t0: 0, t1: 0.3, longueur: 1 }));
     const feuille = () => tree.root.findByType(AddRoomSheet).props;
     expect(feuille().accolee).toBe(true);
     act(() => feuille().onChoose(1.4, 1, 'WC'));
@@ -2309,7 +2280,7 @@ describe('une pièce demandée depuis un bout de mur', () => {
         { id: 'voisine', name: 'Voisine', wallIds: [cloison.id] } as never,
       ] }));
     }
-    act(() => plan().onPierChange({ wallId: cloison.id, t0: 0, t1: 0.3 }));
+    act(() => plan().onPierChange({ wallId: cloison.id, t0: 0, t1: 0.3, longueur: 1 }));
     const feuille = () => tree.root.findByType(AddRoomSheet).props;
     expect(feuille().accolee).toBe(false);
     act(() => feuille().onChoose(1.4, 1, 'WC'));

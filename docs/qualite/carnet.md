@@ -6,6 +6,9 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 « Concentre-toi un peu moins sur la visite, qui est fonctionnelle. Le plus important pour le moment est la facilité de compréhension de l'utilisateur, l'intelligence générale de l'application pour faciliter toutes les démarches, et le réalisme du 3D. Maximiser toutes les éventualités possibles, comme fournir différents meubles, télé, etc. L'utilisateur doit pouvoir s'amuser en créant lui-même facilement un appartement complet et en le décorant à sa guise, avec beaucoup de variété, comme un jeu de décoration. Un exemple parmi tant d'autres, à trouver : créer des étagères et voir le rendu en temps réel sur un mur en 3D, avec les cotes qui s'affichent en temps réel, pour un placement parfait. »
 
+**02/01/2027, vers midi, passe devant :** « la porte a galandage est à revoir, la porte du wc rajouté a du mal a bien se placer, et il y a plusieurs portions de murs au lieu d'avoir un seul mur, sur la partie liée a la piece jointe. Il faut un vrai systeme intelligent qui s'adapte intelligemment en fonction de ce que l'on fait, peu importe le sujet. On va au plus logique en offrant la possibilité de modifier facilement à sa guise. »
+Ce que cela veut dire, partout : l'app fait d'elle-même le plus logique ; un refus n'est permis que si RIEN de logique n'est possible, et il propose alors ce qui marche ; ce que l'app a choisi se change en un geste ; un choix de la personne n'est jamais défait par l'app.
+
 **02/01/2027, 13 h :** « pourquoi le plan d'exemple ne possede pas les couleurs en 2D pour differencier les pieces ? fais en sorte que le plan d'exemple ne soit pas supprimable ». Cause : en mode Électricité, `fillOf` (FloorplanEditor) peint tout en blanc. Remplace la décision d'audit « pas sur le plan de l'électricien ». Branche `tour8/exemple-couleurs`.
 Puis, 13 h 10, il change le second point : « Dans dessiner fais en sorte qu'on puisse generer le plan d'exemple, et enleve le fait qu'on puisse pas le supprimer de nos plan. ca parait plus logique » : l'exemple se crée depuis « Dessiner », et c'est un plan ordinaire, supprimable.
 
@@ -128,6 +131,16 @@ Reste à faire : chaise coque aux bords facettés ; tableaux en aplats géométr
 - **Leçon** : une épreuve rouge parce que l'ancien code n'a pas la fonction, ou qui ne bouge rien, ne prouve rien. Lire le message, pas la couleur.
 - **Tranché (80)** : une longueur tapée pousse la voisine, comme « Cotes ». **À voter** : le bout d'une cloison tracé hors des façades reste dehors.
 - **Reste** : réglé, voir « Hasard net » ci-dessous.
+
+### Un seul mur, où reprendre (`tour8/un-seul-mur`, 02/01/2027)
+- **Règle** : un mur va d'un angle de la pièce à l'autre. Porte, pièce accolée, cloison en T derrière : rien ne le coupe. Rangé en morceaux comme avant (`x`, `x#1`) ; `src/geometry/murEntier.ts` est le seul à dire le mur entier, et il lui faut la pièce d'où on regarde.
+- **Écrire dessus** : `surLeMur` (poser, glisser : le geste voit un seul trait, chaque chose retourne sur son morceau), `surChaqueMorceau` (type, hauteur, retirer), `bougerLeMur`, `coterLeMurEntier`, `setEpaisseurDuMur`. Un geste neuf qui prend un `wallId` seul refait le défaut.
+- **Une partie** : mode demandé (`partieDe`), avec les boutons d'avant ; jamais obtenu en touchant.
+- **Refus** : un geste qui ouvrirait une pièce ou sortirait une porte de son mur ne fait rien, et l'app le dit (`sansRienOuvrir`). Au hasard, un geste sur dix environ, presque tous sur des relevés.
+- **Leçon** : tenir le mur entier sans ses prises, le temps d'un geste, fait glisser la prise du morceau qui lui prête son nom. Le plan prêté doit tout porter.
+- **Droit** : deux épaisseurs bout à bout se raccordent par un ressaut (`wallQuads`), jamais par une face en pente ; `facesdroites` le juge, plan et 3D. Après « Fermer » sous une chambre relevée, la partie partagée se centre sur son trait : le ressaut se voit un peu dans la chambre. `tenirLesFaces` l'éviterait.
+- **Reste** : sur un relevé de biais, bouger un mur peut encore faire un décroché chez la voisine (`moveWall` glisse hors d'équerre). Rien n'a tourné sur un iPhone.
+- **À voter** : à la longueur tapée, des WC calés dans le coin qui bouge s'élargissent ; ils pourraient garder leur taille et se décaler.
 
 ### Huit choix votés, où reprendre (`tour8/votes-76-87`, 02/01/2027)
 - **80, longueur tapée** (`pousserLaLigne`, `scanStore`) : toute la ligne du refend avance, tout ce qui est au-delà part d'un bloc ; sinon pièce par pièce comme « Cotes » ; sinon l'ancienne règle, et l'app nomme la pièce qui cède. Jamais poussé : un plan de biais, une pièce enveloppée par une autre (studio), une pièce tenue par un passage.
