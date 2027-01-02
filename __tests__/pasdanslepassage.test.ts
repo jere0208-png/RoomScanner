@@ -39,8 +39,8 @@ const PLANS: [string, Plan][] = [
 ];
 
 const st = () => useScanStore.getState();
-/** Où l'app le pose d'un appui, et la pièce telle qu'elle était. */
-function poser(plan: Plan, roomId: string, cle: string): { p: PieceAMeubler; m: MeublePose; a: Article } | null {
+/** Où l'app le pose d'un appui, et la pièce telle qu'elle était. `m` : null, elle dit qu'il n'y tient pas. */
+function poser(plan: Plan, roomId: string, cle: string): { p: PieceAMeubler; m: MeublePose | null; a: Article } | null {
   st().reset();
   useScanStore.setState({ screen: 'result', walls: plan.walls, openings: plan.openings, rooms: plan.rooms as never, objects: plan.objects as never });
   const part = roomParts(st().walls, st().rooms).find((r) => r.roomId === roomId);
@@ -48,7 +48,8 @@ function poser(plan: Plan, roomId: string, cle: string): { p: PieceAMeubler; m: 
   const p = part?.surface && pieceAMeubler(st(), part, st().objects.filter((o) => o.roomId === roomId), sol);
   if (!p || !part) return null;
   const id = st().addObject(catalogItem(cle)!, part.labelAt.x, part.labelAt.z, true);
-  return { p, m: meublePose(st().objects.find((o) => o.id === id)!, sol), a: articleDe(catalogItem(cle)!) };
+  const pose = st().objects.find((o) => o.id === id);
+  return { p, m: pose ? meublePose(pose, sol) : null, a: articleDe(catalogItem(cle)!) };
 }
 
 /** Ses quatre coins, et la distance au plus proche angle de la pièce. */
@@ -104,7 +105,8 @@ function passer(cles: string[], cloche: (p: PieceAMeubler, m: MeublePose, a: Art
         const q = poser(plan, r.id, cle);
         if (!q) continue;
         n++;
-        const f = cloche(q.p, q.m, q.a);
+        // Refusé à tort : une place dos à un mur lui allait.
+        const f = q.m ? cloche(q.p, q.m, q.a) : [...auxMurs(q.p, q.a)].some((c) => propre(q.p, c) && !rougit(q.p, { ...c, id: 'c' })) ? 'refusé, il y tenait' : null;
         if (f) fautes.push(`${nom} · ${r.name} · ${cle} : ${f}`);
       }
   return { n, fautes };

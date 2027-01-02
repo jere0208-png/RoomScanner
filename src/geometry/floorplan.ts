@@ -460,12 +460,25 @@ export function toFootprint(o: ObjectData): ObjectFootprint {
 }
 
 /**
+ * LA CLÉ D'UN NOMBRE, au millimètre (ou à `pas`) — la même pour deux nombres
+ * que seul le calcul sépare. Un débutant ajoute un balcon : un coin écrit
+ * « -0.000 » et son voisin « 0.000 » n'étaient plus le même, et le studio
+ * gagnait 1,75 m². Jamais de zéro négatif, donc ; et l'arrondi se fait en deux
+ * temps, parce que 1,0005 et 1,0004999999 tombent de part et d'autre du
+ * millimètre (les demi-épaisseurs mettent bien des coins sur ce bord-là).
+ */
+export const cleDuNombre = (v: number, pas = 1e-3): string => String(Math.round(Math.round((v * 1e3) / pas) / 1e3));
+
+/** LA CLÉ D'UN COIN : la seule façon de dire que deux bouts de mur se touchent. */
+export const cleDuCoin = (p: { x: number; z: number }, pas = 1e-3): string => `${cleDuNombre(p.x, pas)}:${cleDuNombre(p.z, pas)}`;
+
+/**
  * Si les murs forment une boucle fermée (chaque coin relie exactement
  * deux murs), renvoie les coins ordonnés le long de la boucle — sinon null.
  * Sert au calcul de surface et au sol de la vue 3D.
  */
 export function closedLoop(tous: WallSeg[]): { x: number; z: number }[] | null {
-  const key = (p: { x: number; z: number }) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
+  const key = cleDuCoin;
   // Un éclat de 0 cm sur un coin n'est pas un mur : il ne compte pas.
   let walls = tous.filter((w) => segLength(w) >= ECLAT);
   /*
@@ -558,7 +571,7 @@ export function sansEclats<W extends WallSeg, R extends { wallIds?: string[] }>(
 
 // ------------------------------------------------------ jonctions de murs
 
-const nodeKey = (p: Pt) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
+const nodeKey = (p: Pt) => cleDuCoin(p);
 /**
  * Normale « gauche » d'une direction unitaire. C'est elle qui définit le côté
  * `a1/b1` d'un mur — donc, pour l'appareillage électrique, la face `+1`.
@@ -2245,7 +2258,7 @@ function anneauDesTroncons(walls: WallSeg[], dejaFerme: Pt[] | null): Pt[] | nul
   return mieux;
 }
 
-const cleNoeud = (p: Pt) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
+const cleNoeud = (p: Pt) => cleDuCoin(p);
 
 /** Deux côtés non voisins du contour se croisent-ils (franchement, à 1 mm près) ? */
 function seRecoupe(pts: Pt[]): boolean {
@@ -5976,7 +5989,7 @@ interface BoutLibre {
 }
 
 function boutsLibres(walls: WallSeg[]): BoutLibre[] {
-  const cle = (p: Pt) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
+  const cle = (p: Pt) => cleDuCoin(p);
   const degre = new Map<string, number>();
   for (const w of walls) {
     if (w.type !== 'wall') continue;
@@ -6063,7 +6076,7 @@ export function joindreLesCoins(walls: WallSeg[], portee = 0.4, decroches = true
  * même : on les soude, avec les mêmes gardes (un décroché garde ses deux coins).
  */
 function croixReunies(walls: WallSeg[], decroches: boolean): WallSeg[] {
-  const cle = (p: Pt) => `${Math.round(p.x * 1e4)} ${Math.round(p.z * 1e4)}`;
+  const cle = (p: Pt) => cleDuCoin(p, 1e-4);
   const coins = new Map<string, { p: Pt; n: number }>();
   for (const w of walls) {
     if (w.type !== 'wall') continue;
@@ -6241,7 +6254,7 @@ export function preEquerrage(walls: WallSeg[], hautDeg = 2, douteuxDeg = 2.5): W
  * prennent la même, la moyenne pondérée par leur longueur.
  */
 export function epaisseursAccordees(walls: WallSeg[]): WallSeg[] {
-  const cle = (p: Pt) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
+  const cle = (p: Pt) => cleDuCoin(p);
   const parNoeud = new Map<string, WallSeg[]>();
   for (const w of walls) for (const p of [w.a, w.b]) parNoeud.set(cle(p), [...(parNoeud.get(cle(p)) ?? []), w]);
   const parent = new Map<string, string>();
@@ -6665,7 +6678,7 @@ function unifierLesNoeuds(walls: WallSeg[], tol = 1e-3): WallSeg[] {
     morceau de façade qu'il longeait. Une arête doublée égare le parcours
     des faces, et la salle à manger disparaissait.
   */
-  const cle = (p: Pt) => `${p.x}:${p.z}`;
+  const cle = (p: Pt) => cleDuCoin(p);
   const vus = new Set<string>();
   const uniques = out.filter((w) => {
     const ka = cle(w.a);

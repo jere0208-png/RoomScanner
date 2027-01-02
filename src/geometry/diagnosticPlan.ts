@@ -24,7 +24,7 @@
 import { checkPlan } from './diagnostics';
 import { deLaPiece } from './passage';
 import { dansLeBati } from './poche';
-import { ECLAT, roomParts, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { cleDuCoin, ECLAT, roomParts, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
 import { pluriel } from '../ui/mots';
 
 export interface PlanADiagnostiquer {
@@ -99,7 +99,7 @@ export const REMARQUES: { cle: string; libelle: string }[] = [
 
 const cm = (m: number) => `${Math.round(m * 100)} cm`;
 const metres = (m: number) => `${m.toFixed(2).replace('.', ',')} m`;
-const cle = (p: Pt) => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`;
+const cle = (p: Pt) => cleDuCoin(p);
 const distance = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Où tombe `p` sur le segment [a, b] : sa distance, et sa place (0 → 1). */

@@ -326,7 +326,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour, phraseDeLaPose, phraseDuRetrait } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDeLaPose, phraseDuRetrait, tropGrandPourLaPiece } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -3226,6 +3226,12 @@ export function ResultScreen() {
    */
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage, degage ? sousLesYeux : undefined);
+    if (!id) {
+      // Il n'y tient pas, et le magasin vient de le dire : le catalogue s'efface devant le mot.
+      setCatalogue(false);
+      haptic('alerte');
+      return null;
+    }
     // Meubler, c'est modifier le plan : l'Édition ne tient plus au meuble touché, et la
     // séance continue. La rangée d'outils le dit au doigt ; VoiceOver ne la touche pas.
     ouvertAuToucher.current = null;
@@ -3249,7 +3255,7 @@ export function ResultScreen() {
 
   /** Pose un meuble au centre de la pièce demandée. */
   const poserDans = (item: CatalogItem, cible: RoomPart | null) => {
-    poserAu(item, cible?.labelAt ?? { x: 0, z: 0 }, true);
+    return poserAu(item, cible?.labelAt ?? { x: 0, z: 0 }, true);
   };
 
   /** Les pièces du niveau, telles que l'atterrissage les demande. */
@@ -3411,8 +3417,7 @@ export function ResultScreen() {
       }
       return;
     }
-    poserAu(item, verdict.at);
-    haptic('succes');
+    if (poserAu(item, verdict.at)) haptic('succes');
   };
 
   /**
@@ -3421,11 +3426,11 @@ export function ResultScreen() {
    * croirait que le choix n'a pas été entendu. Un petit objet dit sur quel
    * meuble il est allé ; au sol, qu'il se glisse sur un meuble.
    */
-  const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
+  const direPose = (item: CatalogItem, piece: string) => {
     const st = useScanStore.getState();
     const pose = sePose(item.key) ? st.objects.find((o) => o.id === dernierMeuble.current) : undefined;
     const sur = pose && porteurDe(pose, st.objects, solDesMurs(walls));
-    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${phraseDeLaPose(item, piece, pose && { sur: sur ?? null, tous: st.objects, sol: solDesMurs(walls) })}`;
+    const texte = phraseDeLaPose(item, piece, pose && { sur: sur ?? null, tous: st.objects, sol: solDesMurs(walls) });
     astuce(texte, {
       icone: 'meubles',
       // Avec les retours en arrière : « Annulé : … » le remplace.
@@ -3481,6 +3486,14 @@ export function ResultScreen() {
       return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
     };
     const choisie = pieceAMeubler ?? targetRoomId;
+    // Il reste dans la pièce qu'on regarde : trop grand pour elle, il ne part pas dans une autre.
+    const tropPetite = salles.find((p) => p.roomId === choisie && !possibles.includes(p));
+    if (tropPetite) {
+      setCatalogue(false);
+      haptic('alerte');
+      astuce(tropGrandPourLaPiece(salles.length > 1 ? nomDe(tropPetite) : ''), { icone: 'meubles', famille: 'historique' });
+      return;
+    }
     const vue = planVu();
     const laPiece = (parmi: RoomPart[]) =>
       pieceDuMeuble(
@@ -3509,9 +3522,9 @@ export function ResultScreen() {
       if (ailleurs || (rang(cible.part) === Infinity && mieux < Infinity)) cible = laPiece(mieux < Infinity ? piecesVues.filter((p) => rang(p) === mieux) : piecesVues) ?? cible;
     }
     if (cible) {
-      poserDans(item, cible.part);
+      if (!poserDans(item, cible.part)) return;
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
-      if (salles.length > 1 || sePose(item.key)) direPose(item, salles.length > 1 ? cible.nom : '', salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
+      if (salles.length > 1 || sePose(item.key)) direPose(item, salles.length > 1 ? cible.nom : '');
       return;
     }
 
@@ -8010,7 +8023,7 @@ export function ResultScreen() {
                               // Pas la place : il va au plus près, et on le dit.
                               const court = Math.abs(pose.ecart - v) > 0.012;
                               if (Math.abs(pose.ecart - (e.ecart ?? 0)) > 0.001)
-                                useScanStore.getState().setObjectCenter(obj.id, pose.centre.x, pose.centre.z, true);
+                                useScanStore.getState().setObjectCenter(obj.id, pose.centre.x, pose.centre.z, true, Math.atan2(obj.transform[2], obj.transform[0]));
                               if (court)
                                 astuce(`Pas la place\u00a0: ${ecartEnClair(Math.max(0, pose.lu))} au ${v > pose.ecart ? 'plus' : 'moins'}.`, { icone: 'longueur', famille: 'placer' });
                               else if (useAstuce.getState().courante?.famille === 'placer') useAstuce.getState().fermer();

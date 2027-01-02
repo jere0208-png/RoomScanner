@@ -13,13 +13,14 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from './alignement';
-import { catalogItem, catalogTransform } from './catalogue';
+import { catalogItem, catalogTransform, seFixeAuMur } from './catalogue';
 import { pointInPolygon } from './appearance';
 import { solDesMurs, hauteurDeLaPiece, type Pt, type RoomPart, type WallSeg } from './floorplan';
 import { modeleVu, type RoomKind } from './furniture';
 import type { IdeeDeMeubles, MeubleDIdee, PieceAVivre, UsageDeMeubles } from './ideesDeMeubles';
 import { equipeeEnCuisine, estCuisine, roomUse } from './nfc15100';
 import { pieceAMeubler } from './pieceAMeubler';
+import { sAdosse } from './niche';
 import type { MeublePose } from './poseMeubles';
 import { aHauteurDuPlateau } from './posesSurMeubles';
 import { meublesDeLaPiece } from './volumes';
@@ -156,7 +157,7 @@ export function objetDe(m: MeubleDIdee, roomId: string, sol: number, id: string)
   const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
   [t[0], t[2], t[8], t[10]] = [c, s, -s, c];
   t[13] = sol + (m.bas + m.haut) / 2;
-  const o = { id, category: item.category, width: m.width, depth: m.depth, height: m.haut - m.bas, roomId, modele: item.key, ...(m.attributes ? { attributes: m.attributes } : {}), ...(item.matiere ? { matiere: item.matiere } : {}), transform: t } as ObjectData;
+  const o = { id, category: item.category, width: m.width, depth: m.depth, height: m.haut - m.bas, roomId, modele: item.key, ...(m.attributes ? { attributes: m.attributes } : {}), ...(item.matiere ? { matiere: item.matiere } : {}), ...(sAdosse(item.key) || seFixeAuMur(item.key) ? { capAuto: true } : {}), transform: t } as ObjectData;
   return { ...o, idee: empreinte(o) };
 }
 

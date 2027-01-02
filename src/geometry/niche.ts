@@ -823,6 +823,9 @@ export function placeDosAuMur(
   return (degagees && libre(repere, piece.walls, degagees)) ?? libre(repere);
 }
 
+/** LÂCHÉ À MOINS DE ÇA D'UN MUR (m), il lui tourne le dos : on ne vise pas le centimètre, et une télé restait de dos. */
+export const PRES_DU_MUR = 0.25;
+
 /** Le mur qui tient le meuble glissé, et le cap qu'il lui donne. */
 export interface AccrocheAuMur {
   wallId: string;
@@ -850,6 +853,8 @@ export function accrocherAuMur(
   faces: Map<string, DemiFaces>,
   contours: Pt[][],
   tenu: AccrocheAuMur | null,
+  /** Jusqu'où un mur compte (m) : au contact sous le doigt, `PRES_DU_MUR` au lâcher. */
+  portee = 0.01,
 ): AccrocheAuMur | null {
   const ex = { x: Math.cos(box.yaw), z: Math.sin(box.yaw) };
   const habite = (p: Pt) => contours.some((c) => pointInPolygon(p, c));
@@ -884,7 +889,7 @@ export function accrocherAuMur(
     const yaw = Math.atan2(n.x, -n.z);
     const enTravers = Math.abs(ex.x * n.x + ex.z * n.z);
     const demi = (enTravers * box.width + Math.sqrt(Math.max(0, 1 - enTravers * enTravers)) * box.depth) / 2;
-    const contact = Math.max(demi, box.depth / 2) + 0.01;
+    const contact = Math.max(demi, box.depth / 2) + portee;
     const sien = tenu?.wallId === w.id && tenu.sens === sens;
     // Cinq centimètres de plus pour le lâcher que pour le prendre : il ne bat pas au bord.
     if (sien && d <= contact + 0.05) return tenu;

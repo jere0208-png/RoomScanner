@@ -265,6 +265,13 @@ export function phraseDeLaPose(item: Pick<CatalogItem, 'key' | 'label'>, piece: 
   return `${motDeLaPose(item)} au sol${chez}. Glissez-${mot.endsWith('s') ? 'les' : mot === 'posée' ? 'la' : 'le'} sur un meuble.`;
 }
 
+/** Rien n'a été posé : il ne tiendrait pas, même la pièce vide. `piece` : vide dans un plan d'une seule pièce. */
+export const tropGrandPourLaPiece = (piece: string): string => (piece ? `${piece} : trop grand pour cette pièce.` : 'Trop grand pour cette pièce.');
+/** La façade a avancé sur lui, et rien ne le laisse reculer. */
+export const balconQuiCede = (nom: string): string => `${nom} rétréci : pas la place de le décaler.`;
+/** Rien n'a été posé : il tiendrait, sans ce qui y est déjà. */
+export const plusDePlaceDansLaPiece = (piece: string): string => (piece ? `${piece} : plus la place dans cette pièce.` : 'Plus la place dans cette pièce.');
+
 /** Ce que leur meuble a laissé par terre : on ne le cherche pas. Le nom d'un seul, le nombre de plusieurs. */
 export function phraseDeLaChute(objets: readonly ObjectData[]): string {
   if (objets.length !== 1) return `${objets.length} objets posés au sol, faute de place.`;

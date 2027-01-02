@@ -25,7 +25,7 @@ import {
   type NatureMur,
 } from '../geometry/natureMurs';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
-import { coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
+import { cleDuNombre, coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
 import { aDeuxVantaux, bat, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
 import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
@@ -4012,7 +4012,7 @@ function planPage(
           if (!mieux) continue;
           // Une ligne alignée se cote une fois en travers.
           if (sien) {
-            const cle = `${cl.row}|${axe.x.toFixed(3)}`;
+            const cle = `${cl.row}|${cleDuNombre(axe.x)}`;
             const vus = dejaEnTravers.get(cle) ?? [];
             if (vus.some((v) => Math.abs(v - mieux!.dist) < 0.01)) continue;
             dejaEnTravers.set(cle, [...vus, mieux.dist]);

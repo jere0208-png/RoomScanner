@@ -23,7 +23,7 @@
  * Les teintes se calculent depuis l'encre et le fond du thème : en sombre,
  * le gris de la cloison reste un ton entre les deux, comme en clair.
  */
-import { epaisseurDe, estGardeCorps, pointOnSeg, type Pt, type WallQuad, type WallSeg } from './floorplan';
+import { cleDuCoin, epaisseurDe, estGardeCorps, pointOnSeg, type Pt, type WallQuad, type WallSeg } from './floorplan';
 import { mixHex } from './appearance';
 import { dansLeBati, region, SUREPAISSEUR_FACADE } from './poche';
 
@@ -168,7 +168,7 @@ export function bouclesDuDoublage(q: WallQuad): Pt[] {
   return pts;
 }
 
-const cleNoeud = (p: Pt) => `${Math.round(p.x * 1000)}|${Math.round(p.z * 1000)}`;
+const cleNoeud = (p: Pt) => cleDuCoin(p);
 
 export interface DessinDesNatures {
   /**

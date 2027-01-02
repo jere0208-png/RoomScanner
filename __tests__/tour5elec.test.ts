@@ -209,7 +209,7 @@ describe('Le lave-linge à côté de la douche', () => {
   });
 
   it('sans place au sec, elle n’est pas posée et le contrôle la réclame', () => {
-    logement(0.5, 1.25, 1.45, 1.6);
+    logement(0.5, 1.28, 1.45, 1.66);
     normesAuto();
     expect(siennes()).toEqual([]);
     expect(alertes()).toEqual(expect.arrayContaining([expect.stringMatching(/2 circuits spécialisés sur 3/)]));
@@ -224,7 +224,7 @@ describe('Le lave-linge à côté de la douche', () => {
       return circuitsDesAppareils(s.objects, s.walls, s.fixtures, s.walls).find((k) => k.usage === 'LL')!;
     };
     expect(conseil().pose!.along).toBeGreaterThan(1.55);
-    logement(0.5, 1.25, 1.45, 1.6);
+    logement(0.5, 1.28, 1.45, 1.66);
     expect(conseil()).toMatchObject({ pose: null, tropPresDeLEau: true });
   });
 
