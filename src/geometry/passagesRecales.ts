@@ -249,6 +249,18 @@ function poseDe(lot: Lot, avant: Lot): Pose | null {
   return tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d };
 }
 
+/**
+ * SA PLACE EST-ELLE PROUVÉE, une fois remis ? Le long de la cloison et en
+ * travers, il faut une porte vue des deux côtés ou un mur revu : deux preuves
+ * qui se croisent, et rien qui les contredise. Un sol, un plafond, une façade
+ * presque alignée n'en sont pas : un décalage de vingt centimètres y ressemble.
+ */
+function prouve(lot: Lot, avant: Lot): boolean {
+  const l = [...parLesPortes(lot, avant), ...parLesMursRevus(lot, avant)];
+  const tenues = l.filter((m) => Math.abs(m.d) <= 3 * m.sigma);
+  return tenues.length === l.length && tenues.some((p) => tenues.some((q) => Math.abs(scal(p.n, normale(q.n))) > 0.7));
+}
+
 const deplacer = <T extends SurfaceData | ObjectData>(pose: Pose, s: T): T => {
   if (!s.transform) return s;
   const t = [...s.transform];
@@ -261,6 +273,7 @@ const deplacer = <T extends SurfaceData | ObjectData>(pose: Pose, s: T): T => {
 
 /** Ce qui n'a pas de nom de mur, et suit quand même sa pièce : un passage déplacé, et le tour de ses pièces, avant. */
 interface Parti { pose: Pose; contours: Pt[][] }
+type PhotoDuRendu = NonNullable<ScanResult['photosMurs']>[number];
 const chez = (partis: Parti[], p: Pt) => partis.find((x) => x.contours.some((c) => pointInPolygon(p, c)));
 
 /** La carte du plafond, chaque carreau avec sa pièce ; celui qu'elle quitte n'a plus été vu. */
@@ -276,6 +289,19 @@ function volumeSuivi(v: VolumeReleve, partis: Parti[]): VolumeReleve {
     return h !== 0 && chez(partis, q) ? 0 : h;
   });
   return { ...v, plafond };
+}
+
+/** Le dernier passage de `r`, déjà remis en place, y est-il à coup sûr ? */
+export function placeProuvee(r: ScanResult): boolean {
+  const lots = (r.lots ?? []).map((ids) => {
+    const siens = new Set(ids);
+    return lotDe((r.surfaces ?? []).filter((s) => siens.has(s.id)).map((s) => toSegment(s)));
+  }).filter((l) => l.murs.length > 0);
+  const lot = lots.pop();
+  if (!lot || lots.length === 0) return false;
+  return prouve(lot, lots.reduce((a, l) => ({
+    murs: [...a.murs, ...l.murs], baies: [...a.baies, ...l.baies], dedans: new Map([...a.dedans, ...l.dedans]), revus: a.revus, contours: a.contours,
+  })));
 }
 
 /**
@@ -326,6 +352,26 @@ export function passagesRecales(r: ScanResult): ScanResult {
     const x = chez(partis, p);
     return x ? placer(x.pose, p) : p;
   };
+  /** Ce que l'iPhone a rebaptisé suit la pièce où il est. */
+  const meuble = (o: ObjectData): ObjectData => {
+    const pose = poses.get(lotDUn(o.id)) ?? (lotDUn(o.id) < 0 && o.transform ? chez(partis, { x: o.transform[12], z: o.transform[14] })?.pose : undefined);
+    return pose ? deplacer(pose, o) : o;
+  };
+  /** Un haut de mur, un retour : sa place suit son mur. */
+  const auMur = <T extends { mur: string; place?: number[] }>(h: T): T => {
+    const pose = poses.get(lotDUn(h.mur));
+    if (!pose || !h.place) return h;
+    const [cx, cz, ux, uz] = h.place;
+    const [c, u] = [placer(pose, { x: cx, z: cz }), placer({ angle: pose.angle, c: { x: 0, z: 0 }, d: { x: 0, z: 0 } }, { x: ux, z: uz })];
+    return { ...h, place: [c.x, c.z, u.x, u.z] };
+  };
+  /** La photo d'un mur dont le nom a disparu se rattache par sa place : elle suit, elle aussi. */
+  const photo = (p: PhotoDuRendu): PhotoDuRendu => {
+    const pose = poses.get(lotDUn(p.wallId));
+    if (!pose || p.cx === undefined || p.cz === undefined || p.dx === undefined || p.dz === undefined) return p;
+    const [c, u] = [placer(pose, { x: p.cx, z: p.cz }), placer({ angle: pose.angle, c: { x: 0, z: 0 }, d: { x: 0, z: 0 } }, { x: p.dx, z: p.dz })];
+    return { ...p, cx: c.x, cz: c.z, dx: u.x, dz: u.z };
+  };
   const trajet = r.trajet?.slice();
   for (let i = 0; trajet && i + 1 < trajet.length; i += 2) {
     const p = suivre({ x: trajet[i], z: trajet[i + 1] });
@@ -333,8 +379,11 @@ export function passagesRecales(r: ScanResult): ScanResult {
   }
   const volume = r.maillage?.volume;
   return {
-    ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(poser), ...(sols ? { sols } : {}),
+    ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(meuble), ...(sols ? { sols } : {}),
     ...(trajet ? { trajet } : {}),
+    ...(r.hautsDesMurs ? { hautsDesMurs: r.hautsDesMurs.map(auMur) } : {}),
+    ...(r.retours ? { retours: r.retours.map(auMur) } : {}),
+    ...(r.photosMurs ? { photosMurs: r.photosMurs.map(photo) } : {}),
     ...(r.sections ? { sections: r.sections.map((s) => ({ ...s, ...suivre(s) })) } : {}),
     ...(volume ? { maillage: { ...r.maillage!, volume: volumeSuivi(volume, partis) } } : {}),
   };

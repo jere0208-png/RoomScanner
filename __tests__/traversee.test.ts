@@ -124,6 +124,14 @@ describe('ce qu’on voit par la porte n’est pas relevé', () => {
     expect(ecartes).toEqual({ murs: 3, ouvertures: 1, meubles: 1 });
   });
 
+  it('les scans gardés sous le plan sont triés pareil, même rebaptisés par l’iPhone', () => {
+    const tous = [...SEJOUR, ...CHAMBRE];
+    const scans = [tous.map((s) => ({ ...s, id: `brut-${s.id}` }))];
+    const { releve } = sansCeQuOnAVuParLaPorte({ surfaces: tous, objects: [], modelPath: '', trajet: DANS_LE_SEJOUR, scans } as never);
+    expect(releve.surfaces!.length).toBeLessThan(tous.length);
+    expect(releve.scans![0].map((s) => s.id)).toEqual(releve.surfaces!.map((s) => `brut-${s.id}`));
+  });
+
   it('la porte franchie, la chambre est relevée — depuis là', () => {
     const { releve, ecartes } = sansCeQuOnAVuParLaPorte(
       RELEVE(JUSQUE_DANS_LA_CHAMBRE),
