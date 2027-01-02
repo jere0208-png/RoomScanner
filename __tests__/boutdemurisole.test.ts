@@ -83,29 +83,37 @@ it('un rideau relevé de 45 cm : le même bouton le retire, même rangé parmi l
   expect(alertes()).toEqual([]);
 });
 
-it('aucun relevé simulé, aucun logement tout prêt n’y gagne une alerte', async () => {
+/** Les murs courts ou isolés qu'on y signale, étage par étage. */
+const signales = (nom: string, p: Pick<ReturnType<typeof st>, 'walls' | 'rooms' | 'openings'>) =>
+  [...new Set(p.walls.map(niveauDe))].flatMap((n) =>
+    alertes(p.walls.filter((w) => niveauDe(w) === n), p.rooms.filter((r) => niveauDe(r) === n), p.openings.filter((o) => niveauDe(o) === n))
+      .filter((i) => i.kind === 'murCourt' || i.kind === 'murIsole')
+      .map((i) => `${nom} : ${i.message}`),
+  );
+
+it.each(Object.entries(RELEVES))('un relevé simulé n’y gagne aucune alerte : %s', (nom, ouvrir) => {
   const neuves: string[] = [];
-  const regarder = (nom: string, p: Pick<ReturnType<typeof st>, 'walls' | 'rooms' | 'openings'>) => {
-    for (const n of new Set(p.walls.map(niveauDe)))
-      for (const i of alertes(p.walls.filter((w) => niveauDe(w) === n), p.rooms.filter((r) => niveauDe(r) === n), p.openings.filter((o) => niveauDe(o) === n)))
-        if (i.kind === 'murCourt' || i.kind === 'murIsole') neuves.push(`${nom} : ${i.message}`);
-  };
-  for (const [nom, ouvrir] of Object.entries(RELEVES)) for (let g = 1; g <= 12; g++) for (const degres of [0, 7, -31]) {
+  for (let g = 1; g <= 12; g++) for (const degres of [0, 7, -31]) {
     ouvrir(g, degres);
-    regarder(`${nom}, graine ${g}, ${degres}°`, st());
+    neuves.push(...signales(`${nom}, graine ${g}, ${degres}°`, st()));
   }
-  for (const [nom, ouvrir] of Object.entries(PRETS)) {
-    ouvrir();
-    regarder(nom, st());
-  }
-  // Les relevés du banc web, bruit, pièces perdues et scans coupés compris.
-  Object.assign(globalThis, { window: { essai: {}, performance } });
-  for (const cas of ['t2', 'studio', 'l', 'cuisine', 'exemple', 'trente', 'ouvert', 'bout', 'perdus', 'partie', 'doute']) {
-    st().reset();
-    st().finalize((await scanner({ dire() {} }, new URLSearchParams({ scan: cas })).stopRoomScan()) as never);
-    expect([cas, st().walls.length > 1]).toEqual([cas, true]);
-    regarder(`banc : ${cas}`, st());
-  }
-  for (const nom of ['studio', 't3', 'maison', 'trente'] as const) regarder(nom, planDeReference(nom) as never);
   expect(neuves).toEqual([]);
+});
+
+it.each(Object.entries(PRETS))('un logement tout prêt non plus : %s', (nom, ouvrir) => {
+  ouvrir();
+  expect(signales(nom, st())).toEqual([]);
+});
+
+// Bruit, pièces perdues et scans coupés compris. Un relevé par essai : tous d'un trait, la machine de GitHub passait les vingt secondes.
+it.each(['t2', 'studio', 'l', 'cuisine', 'exemple', 'trente', 'ouvert', 'bout', 'perdus', 'partie', 'doute'])('un relevé du banc web non plus : %s', async (cas) => {
+  Object.assign(globalThis, { window: { essai: {}, performance } });
+  st().reset();
+  st().finalize((await scanner({ dire() {} }, new URLSearchParams({ scan: cas })).stopRoomScan()) as never);
+  expect(st().walls.length).toBeGreaterThan(1);
+  expect(signales(cas, st())).toEqual([]);
+});
+
+it('un plan de référence non plus', () => {
+  expect((['studio', 't3', 'maison', 'trente'] as const).flatMap((nom) => signales(nom, planDeReference(nom) as never))).toEqual([]);
 });
