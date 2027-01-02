@@ -3177,7 +3177,7 @@ export function* sceneParEtapes(
       const suite = voisins.some((v) => memeMur(v) && surLeContour(c, v));
       if (suite || !dansUnVoisin(vers(0.004)) || dansUnVoisin(vers(-0.004))) return c;
       // Au cœur de la maçonnerie : à un centimètre du nu, vu par la tranche, il perçait encore.
-      return vers([0.12, 0.09, 0.07, 0.05, 0.03].find((d) => dansUnVoisin(vers(d)) && dansUnVoisin(vers(d + 0.01))) ?? 0.01);
+      return vers([0.12, 0.09, 0.07, 0.05, 0.03].find((d) => dansUnVoisin(vers(d)) && dansUnVoisin(vers(2 * d - 0.01))) ?? 0.01);
     };
     const [a1, a2, b1, b2] = [rentrer(q.a1, -1), rentrer(q.a2, -1), rentrer(q.b1, 1), rentrer(q.b2, 1)];
     const enfouiDebut = clos.a || (a1 !== q.a1 && a2 !== q.a2) || enfoui(q.a1, q.a2, -1) || enfoui(a1, a2, -1);
