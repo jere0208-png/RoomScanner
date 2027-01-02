@@ -7928,11 +7928,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     <A extends unknown[], R>(geste: (...args: A) => R) =>
     (...args: A): R => {
       if (creationEnCours > 0) return geste(...args);
-      const { rooms } = get();
+      const { rooms, walls } = get();
       creationEnCours++;
       try {
         const rendu = geste(...args);
-        if (get().rooms !== rooms) dansLeMemeGeste(() => habillerLesBalcons(rooms));
+        // Glissée près du logement sans s'y souder, une loggia ne change que de murs : elle a pourtant sa face au vide.
+        if (get().rooms !== rooms || (get().walls !== walls && rooms.some((r) => estUnBalcon(r.name)))) dansLeMemeGeste(() => habillerLesBalcons(rooms));
         return rendu;
       } finally {
         creationEnCours--;
