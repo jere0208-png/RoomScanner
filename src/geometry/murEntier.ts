@@ -27,7 +27,7 @@ import {
   segLength,
   wallQuads,
   wallQuadsOf,
-  wallRunsAuNu,
+  wallRuns, wallRunsAuNu,
   type Pt,
   type RoomSurface,
   type WallQuad,
@@ -326,7 +326,25 @@ export function longueurDuMur(walls: WallSeg[], e: MurEntier, parts: readonly Pi
 export function pansDuMur(walls: WallSeg[], e: MurEntier, openings: WallSeg[], parts: readonly PieceVue[], boutsAuNu = false): WallRun[] {
   const piece = parts.find((p) => p.roomId === e.piece);
   const plan = dUnSeulTenant({ walls, rooms: [] }, e).walls;
-  return wallRunsAuNu(plan, e.mur, openings, piece ? [{ surface: piece.surface, walls: [...piece.walls, e.mur] }] : undefined, boutsAuNu);
+  const pans = wallRunsAuNu(plan, e.mur, openings, piece ? [{ surface: piece.surface, walls: [...piece.walls, e.mur] }] : undefined, boutsAuNu);
+  const nu = piece?.surface?.nu;
+  if (e.ids.length < 2 || !nu) return pans;
+  // Le contour garde un nœud là où une cloison arrive derrière : les pans d'au-delà se lisaient « 0,00 ».
+  const L = segLength(e.mur);
+  const u = unite(e.mur);
+  const s = (p: Pt) => (p.x - e.mur.a.x) * u.x + (p.z - e.mur.a.z) * u.z;
+  const loin = (p: Pt) => Math.abs((p.x - e.mur.a.x) * u.z - (p.z - e.mur.a.z) * u.x);
+  const bords = nu.flatMap((p, i) => {
+    const q = nu[(i + 1) % nu.length];
+    const [d, f] = [Math.min(s(p), s(q)), Math.max(s(p), s(q))];
+    return f - d > 0.01 && loin(p) < 0.25 && loin(q) < 0.25 && f > 0.01 && d < L - 0.01 ? [d, f] : [];
+  });
+  if (bords.length < 4) return pans;
+  const [s0, s1] = [Math.min(...bords), Math.max(...bords)];
+  return wallRuns(e.mur, openings).map((r) => {
+    const [d, f] = [Math.max(r.t0 * L, s0), Math.min(r.t1 * L, s1)];
+    return { ...r, ...(boutsAuNu && f > d ? { t0: d / L, t1: f / L } : {}), length: Math.max(0, f - d) };
+  });
 }
 
 /* ------------------------------------------------------------------ */

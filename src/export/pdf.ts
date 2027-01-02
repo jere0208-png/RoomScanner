@@ -8152,6 +8152,8 @@ function dessinerUneFace(
   const yRetours =
     Array.from({ length: 16 }, (_, i) => py(H) - 14 - i * 6).find((y) => y > py(H / 2) && discsDesRetours(y).every(estLibre)) ?? py(H) - 14;
   occupees.push(...discsDesRetours(yRetours));
+  // Leur trait aussi tient sa place : il passait en travers d'un nom de meuble écrit debout.
+  if (retours.length > 1) occupees.push(...retours.map((r) => ({ x0: px(r.x0), x1: px(r.x1), y0: yRetours - 1.5, y1: yRetours + 1.5 })));
   // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
   const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
   // La crédence, sur le mur et derrière les meubles : la même qu'en 3D et que face au mur.

@@ -9383,7 +9383,7 @@ export function ResultScreen() {
                     });
                   setMenu({
                     title: 'Bouger le mur',
-                    subtitle: derriere.size > 1 ? 'Les murs qui le tiennent suivent, la pièce accolée aussi.' : 'Les murs qui le tiennent suivent.',
+                    subtitle: derriere.size > 1 ? 'Ses murs et la pièce accolée suivent.' : 'Les murs qui le tiennent suivent.',
                     actions: ([1, -1] as const).map((signe) => ({
                       label: `Vers ${vers(signe)}`,
                       onPress: () => demander(signe),

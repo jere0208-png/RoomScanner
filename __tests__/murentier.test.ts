@@ -80,6 +80,9 @@ describe('au hasard, des pièces accolées partout', () => {
         vus++;
         // Chaque morceau rend le même mur.
         for (const autre of e.ids) expect([nom, w.id, autre, memeMur(murEntier(st().walls, ps, autre, p.roomId), e)]).toEqual([nom, w.id, autre, true]);
+        // Ses pleins et ses baies font sa longueur : au-delà d'une cloison arrivée derrière, ils se lisaient 0,00.
+        const pans = pansDuMur(st().walls, e, st().openings, ps);
+        if (e.ids.length > 1 && pans.length > 0) expect([nom, w.id, Math.abs(pans.reduce((t, r) => t + r.length, 0) - longueurDuMur(st().walls, e, ps)).toFixed(2)]).toEqual([nom, w.id, '0.00']);
         // Il s'arrête à un angle : ce qui touche son bout, de ce côté-ci, n'est pas dans son axe.
         for (const bout of [e.mur.a, e.mur.b]) {
           const suite = p.walls.filter((x) => !e.ids.includes(x.id) && [x.a, x.b].some((q) => Math.hypot(q.x - bout.x, q.z - bout.z) < 0.01));

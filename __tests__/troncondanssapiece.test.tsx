@@ -22,8 +22,9 @@ import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { aLEcran } from '../tools/epreuves/feuille';
 import { FloorplanEditor, type VuePlan } from '../src/components/FloorplanEditor';
-import { roomParts, wallRuns, type Pt } from '../src/geometry/floorplan';
+import { pointOnSeg, roomParts, wallRuns, type Pt } from '../src/geometry/floorplan';
 import { pointInPolygon as insidePoly } from '../src/geometry/appearance';
+import { murEntier } from '../src/geometry/murEntier';
 import { useScanStore } from '../src/store/scanStore';
 
 const st = () => useScanStore.getState();
@@ -103,7 +104,11 @@ it('chaque chiffre d’un refend est la mesure de la pièce où on le lit', () =
       lus++;
       const mesures = siennes.map((p) => auMetre(w, r.t0, r.t1, p.surface!.nu!));
       if (Math.abs(mesures[0] - mesures[1]) > 0.02) differents++;
-      const attendu = auMetre(w, r.t0, r.t1, ici.surface!.nu!);
+      // Une cloison qui arrive derrière ne coupe pas le pan : il va jusqu'à l'angle de cette pièce-ci.
+      const entier = murEntier(st().walls, parts, w.id, ici.roomId)!.mur;
+      const ou = pointOnSeg(m, entier.a, entier.b).t;
+      const pan = wallRuns(entier, st().openings).find((q) => q.t0 <= ou && ou <= q.t1)!;
+      const attendu = auMetre(entier, pan.t0, pan.t1, ici.surface!.nu!);
       if (Math.abs(pres.v - attendu) > 0.0051) fautes.push(`${w.id} ${pres.v} au lieu de ${attendu.toFixed(2)}`);
     }
   }
