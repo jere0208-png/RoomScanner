@@ -17,6 +17,8 @@ import {
   suiteDuMurCorrige,
   coinsDuPlan,
   memeBaie,
+  memeTrait,
+  prisesTenues,
   sansPointsDroits,
   dejaAuPlan,
   type Bruts,
@@ -7555,12 +7557,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const tours = () => new Map(roomParts(get().walls, get().rooms).flatMap((p) => (p.surface ? [[p.roomId, p.surface] as const] : [])));
     const surfacesAvant = tours();
     const dehors = suiteDuGeste;
-    empilerUnReleve(seule, n, true, { dx: cale.dx + suite.x, dz: cale.dz + suite.z, angle: cale.angle ?? 0 });
+    // Le canapé du séjour, revu par la porte, y est déjà, ou on l'en a retiré.
+    const deja = (o: ObjectData) => {
+      const p = versLePlan({ x: o.transform[12], z: o.transform[14] }, cale);
+      return [...surfacesAvant].some(([id, c]) => niveauDe(avant.rooms.find((x) => x.id === id) ?? {}) === n && pointInPolygon({ x: p.x + suite.x, z: p.z + suite.z }, c.pts));
+    };
+    empilerUnReleve({ ...seule, objects: (seule.objects ?? []).filter((o) => !deja(o)) }, n, true, { dx: cale.dx + suite.x, dz: cale.dz + suite.z, angle: cale.angle ?? 0 });
     const neuves = new Set(get().piecesACote);
     // Un coin à deux centimètres de celui du plan : c'est le sien, et c'est la pièce neuve qui s'y range.
     const mienne = (w: WallSeg) => !avant.walls.some((x) => x.id === w.id);
     const ranges = coinsDuPlan(get().walls.filter(mienne), get().openings.filter((o) => !avant.openings.some((x) => x.id === o.id)), jeu.walls);
-    set({ walls: [...avant.walls, ...ranges.murs], openings: [...avant.openings, ...ranges.baies.filter((o) => !jeu.openings.some((x) => memeBaie(o, x)))] });
+    // La porte retirée ou refaite ailleurs ne revient pas : l'iPhone l'avait déjà rendue.
+    const connues = rendu.openings.map((o) => ({ ...o, a: versLePlan(versLeBrutDe(o.a, rendu), cale), b: versLePlan(versLeBrutDe(o.b, rendu), cale) }));
+    set({ walls: [...avant.walls, ...ranges.murs], openings: [...avant.openings, ...ranges.baies.filter((o) => ![...jeu.openings, ...connues].some((x) => memeBaie(o, x)))] });
     const seuleTours = tours();
     const places = new Map(get().walls.map((w) => [w.id, w]));
     suiteDuGeste = true;
@@ -7570,6 +7579,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     } finally {
       suiteDuGeste = dehors;
     }
+    set({ fixtures: prisesTenues(avant, get()) });
     const st = get();
     const apres = tours();
     const pareil = (p: Pt[] | undefined, q: Pt[] | undefined) => {
@@ -7577,6 +7587,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const dans = (c: Pt[], d: Pt[]) => c.every((x) => d.some((y) => Math.hypot(x.x - y.x, x.z - y.z) < 5e-4));
       return a.length > 2 && dans(a, b) && dans(b, a);
     };
+    const auPlan = (w: WallSeg) => avant.walls.some((x) => pointOnSeg(w.a, x.a, x.b).dist < 5e-4 && pointOnSeg(w.b, x.a, x.b).dist < 5e-4);
     const tient =
       neuves.size > 0 &&
       // Un mur peut se couper là où la pièce neuve s'arrête, comme au doigt : sa droite et le tour de sa pièce restent, sa cote avec.
@@ -7585,6 +7596,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return !!v && pointOnSeg(v.a, w.a, w.b).dist < 5e-4 && pointOnSeg(v.b, w.a, w.b).dist < 5e-4;
       }) &&
       !st.walls.some((w) => segLength(w) < 0.1 && mienne(w)) &&
+      // Un mur dessiné deux fois ; et la cloison coupée dont un seul morceau a bougé, la pièce neuve la doublait à côté.
+      !st.walls.some((w) => mienne(w) && st.walls.some((v) => v.id !== w.id && niveauDe(v) === n && memeTrait(w, v, auPlan(w) === auPlan(v) ? 0.06 : 0.25))) &&
       [...surfacesAvant].every(([id, c]) => pareil(c.pts, apres.get(id)?.pts) && Math.abs(c.area - apres.get(id)!.area) < 2e-3) &&
       [...neuves].every((id) => {
         const [c, seul] = [apres.get(id), seuleTours.get(id)];

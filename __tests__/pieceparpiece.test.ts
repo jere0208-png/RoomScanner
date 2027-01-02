@@ -355,6 +355,95 @@ describe('jamais pire que posée à côté', () => {
     expect(epaisseurDe(cloison)).toBeCloseTo(0.1, 1);
   });
 
+  describe('une cote corrigée, et un autre geste avec (juge du scan, 02/01/2027)', () => {
+    const [sejour, chambre] = [rect(0, 0, 5, 4), rect(5.1, 0, 8.5, 4)];
+    const mur = (x: number, z: number) => [...st().walls].filter((w) => segLength(w) > 0.5).sort((p, q) => Math.hypot(mil(p).x - x, mil(p).z - z) - Math.hypot(mil(q).x - x, mil(q).z - z))[0];
+    const cote = () => st().setWallLength(mur(2.5, 0).id, 5.03);
+    const canape = (k: number, x: number, z: number) => ({ id: `0000000${k}-0000-4000-8000-000000000050`, category: 'sofa', confidence: 'high', width: 2, depth: 0.9, height: 0.8, dimensions: [2, 0.8, 0.9], transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0.4, z, 1] });
+    /** Les passages un par un, le dernier après `geste`. */
+    const apres = (geste: () => void, scans = [scanDe(0, sejour, { baies: [[5, 2, false]] }), scanDe(1, chambre, { baies: [[5.1, 2, false]] })], objets: ReturnType<typeof canape>[][] = []) => {
+      st().reset();
+      useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
+      const tous = (n: number) => ({ modelPath: '', passages: n, objects: objets.slice(0, n).flat(), surfaces: scans.slice(0, n).flat(), lots: scans.slice(0, n).map((l, i) => [...l, ...(objets[i] ?? [])].map((x) => x.id)) }) as never;
+      st().finalize(tous(1));
+      for (let n = 2; n <= scans.length; n++) {
+        if (n === scans.length) geste();
+        st().finalizeMerge(tous(n));
+      }
+      return st().rooms.some((r) => r.aPlacer);
+    };
+    const glisser = (d: number) => {
+      const [o, w] = [st().openings[0], mur(5, 2)];
+      st().moveOpening(o.id, Math.min(Math.hypot(o.a.x - w.a.x, o.a.z - w.a.z), Math.hypot(o.b.x - w.a.x, o.b.z - w.a.z)) + d);
+    };
+
+    it('la porte glissée au doigt n’emmène pas la pièce neuve', () => {
+      for (const d of [0.3, 0.8, -0.3]) {
+        expect(apres(() => { cote(); glisser(d); })).toBe(false);
+        expect(mil(mur(8.5, 2)).z).toBeCloseTo(2, 1);
+        expect(surfaces()).toHaveLength(2);
+      }
+    });
+
+    it('la porte changée, retirée ou refaite ailleurs : ni doublée, ni revenue', () => {
+      const o = () => st().openings[0].id;
+      const gestes: [() => void, string[]][] = [
+        [() => st().setOpeningType(o(), 'opening'), ['opening']],
+        [() => st().setOpeningType(o(), 'window'), ['window']],
+        [() => st().resizeOpening(o(), 1.4), ['door']],
+        [() => st().removeOpening(o()), []],
+        [() => { st().removeOpening(o()); st().addOpening(mur(5, 2).id, 'door', [0.6, 0.9]); }, ['door']],
+      ];
+      for (const [geste, voulu] of gestes) {
+        expect(apres(() => { cote(); geste(); })).toBe(false);
+        expect([`${geste}`, ...st().openings.map((x) => x.type)]).toEqual([`${geste}`, ...voulu]);
+      }
+    });
+
+    it('le canapé du séjour, revu par la porte, n’y est pas deux fois ; le lit de la chambre vient', () => {
+      const scans = [scanDe(0, sejour, { baies: [[5, 2, false]] }), scanDe(1, chambre, { baies: [[5.1, 2, false]] })];
+      expect(apres(cote, scans, [[canape(0, 1.2, 3.2)], [canape(1, 1.25, 3.15), { ...canape(2, 7, 1.2), category: 'bed' }]])).toBe(false);
+      expect(st().objects.map((x) => x.category).sort()).toEqual(['bed', 'sofa']);
+    });
+
+    it('jamais deux murs l’un sur l’autre, ni côte à côte : à côté', () => {
+      const doubles = () => st().walls.flatMap((v, i) => st().walls.slice(i + 1).filter((w) => {
+        const [l, m] = [segLength(w), mil(v)];
+        const u = { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
+        const t = [v.a, v.b].map((p) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z);
+        return Math.abs(t[1] - t[0]) > 0.95 * segLength(v) && Math.abs((m.x - w.a.x) * u.z - (m.z - w.a.z) * u.x) < 0.2 && Math.min(l, Math.max(...t)) - Math.max(0, Math.min(...t)) > 0.25;
+      }));
+      // Deux chambres sur un couloir, la seconde en retrait de deux centimètres, et une cote reprise avant elle.
+      const [couloir, une, deux] = [rect(0, 0, 6.45, 1), rect(0, 1.05, 3.2, 4.5), rect(3.25, 1.07, 6.45, 4.5)];
+      const scans = [scanDe(0, couloir, { baies: [[1.6, 1, true], [4.9, 1, true]] }), scanDe(1, une, { baies: [[1.6, 1.05, true]] }), scanDe(2, deux, { baies: [[4.9, 1.07, true]] })];
+      for (const d of [-0.05, 0.01]) {
+        for (const [x, z] of [[0, 2.8], [6.45, 0.5], [3.2, 0]]) {
+          apres(() => { const w = mur(x, z); const enX = Math.abs(w.a.z - w.b.z) < 0.1; st().moveWall(w.id, enX ? 0 : d, enX ? d : 0); }, scans);
+          expect({ d, x, z, doubles: doubles().length }).toEqual({ d, x, z, doubles: 0 });
+          expect(surfaces()).toHaveLength(3);
+        }
+      }
+      // La cloison coupée, un seul morceau poussé.
+      for (const d of [0.1, 0.2]) {
+        expect(apres(() => { st().couperMur(mur(5, 2).id, 1); st().moveWall(mur(5, 2.5).id, d, 0); })).toBe(true);
+      }
+    });
+
+    it('la prise de la cloison ne se pousse pas là où le mur neuf arrive', () => {
+      const scans = [scanDe(0, sejour, { baies: [[5, 2, false]] }), scanDe(1, rect(5.1, 0.6, 8.5, 5), { baies: [[5.1, 2, false]] })];
+      const place = () => {
+        const f = st().fixtures[0];
+        const w = st().walls.find((x) => x.id === f.wallId)!;
+        return w.a.z + ((w.b.z - w.a.z) * f.along) / segLength(w);
+      };
+      let avant = 0;
+      for (const z of [0.57, 0.6, 0.62]) {
+        expect(apres(() => { cote(); const w = mur(5, 2); st().addFixture('prise', w.id, w.a.z < w.b.z ? z : 4 - z, 1); avant = place(); }, scans)).toBe(false);
+        expect(place()).toBeCloseTo(avant, 3);
+      }
+    });
+  });
+
   it('le plafond, le chemin et les noms d’Apple suivent leur pièce', () => {
     const [a, b] = [rect(0, 0, 5, 4), rect(5.1, 0, 8.5, 4)];
     const passages = [scanDe(0, a, { baies: [[5, 2, false]] }), scanDe(1, b, { dz: 0.25, baies: [[5.1, 2, false]] })];

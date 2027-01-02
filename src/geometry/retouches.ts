@@ -290,6 +290,13 @@ export function suiteDuMurCorrige(rendu: PlanRendu, ici: readonly WallSeg[], bai
     const c = baies.find((x) => x.id === o.id);
     const m = d(milieu(o));
     if (!c || !venus.some((v) => pointOnSeg(m, v.a, v.b).dist < 0.45)) continue;
+    // Glissée au doigt le long de son mur, elle ne dit plus où est la pièce : ni l'un ni l'autre bout n'a gardé sa distance.
+    const bouts = (w: WallSeg, l: readonly WallSeg[]) => {
+      const sous = l.find((x) => x.type === 'wall' && pointOnSeg(milieu(w), x.a, x.b).dist < 0.1);
+      return sous && [ecart(milieu(w), sous.a), ecart(milieu(w), sous.b)];
+    };
+    const [p, q] = [bouts(o, rendu.walls), bouts(c, ici)];
+    if (!p || !q || !p.some((x, i) => Math.abs(x - q[i]) < 0.005)) continue;
     noter(sens(c), m, milieu(c));
   }
   // Deux directions au plus, et chacune d'une seule voix.
@@ -304,6 +311,29 @@ export function suiteDuMurCorrige(rendu: PlanRendu, ici: readonly WallSeg[], bai
   return mesures.every((m) => Math.abs(out.x * m.n.x + out.z * m.n.z - m.d) < 0.01) ? out : null;
 }
 
+/** Deux murs l'un sur l'autre, à `pres` mètres et sur plus de vingt centimètres : le même, dessiné deux fois. Le morceau de cloison qu'on a tiré de biais en est encore un. */
+export function memeTrait(v: WallSeg, w: WallSeg, pres = 0.06): boolean {
+  const l = segLength(w) || 1;
+  const u = { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
+  if (Math.abs((v.b.x - v.a.x) * u.x + (v.b.z - v.a.z) * u.z) < 0.94 * segLength(v)) return false;
+  const m = milieu(v);
+  const t = [v.a, v.b].map((p) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z);
+  return Math.abs((m.x - w.a.x) * u.z - (m.z - w.a.z) * u.x) < pres && Math.min(l, Math.max(...t)) - Math.max(0, Math.min(...t)) > 0.2;
+}
+
+/** La prise du mur commun n'a pas bougé : son mur s'est coupé là où le mur neuf arrive, et la coupe la poussait de quatre centimètres. */
+export function prisesTenues<F extends { id: string; wallId: string; along: number }>(avant: { walls: WallSeg[]; fixtures: F[] }, apres: { walls: WallSeg[]; fixtures: F[] }): F[] {
+  return apres.fixtures.map((f) => {
+    const g = avant.fixtures.find((x) => x.id === f.id);
+    const [w, v] = [avant.walls.find((x) => x.id === g?.wallId), apres.walls.find((x) => x.id === f.wallId)];
+    if (!g || !w || !v) return f;
+    const [lw, lv] = [segLength(w) || 1, segLength(v) || 1];
+    const p = { x: w.a.x + ((w.b.x - w.a.x) * g.along) / lw, z: w.a.z + ((w.b.z - w.a.z) * g.along) / lw };
+    const along = ((p.x - v.a.x) * (v.b.x - v.a.x) + (p.z - v.a.z) * (v.b.z - v.a.z)) / lv;
+    return along >= 0 && along <= lv && Math.abs(along - f.along) < 0.1 ? { ...f, along } : f;
+  });
+}
+
 /** Le tour d'une pièce sans les points posés au milieu d'un mur. */
 export const sansPointsDroits = (c: readonly Pt[]): Pt[] =>
   c.filter((p, i) => {
@@ -311,13 +341,13 @@ export const sansPointsDroits = (c: readonly Pt[]): Pt[] =>
     return ecart(a, p) > 1e-4 && (ecart(a, b) < 1e-4 || pointOnSeg(p, a, b).dist > 5e-4);
   });
 
-/** La porte vue de l'autre côté de la cloison : en face, de la même largeur. */
+/** La porte vue de l'autre côté de la cloison, même élargie ou changée en passage depuis : en face. */
 export const memeBaie = (v: WallSeg, o: WallSeg): boolean => {
   const l = segLength(o) || 1;
   const [x, z] = [milieu(v).x - milieu(o).x, milieu(v).z - milieu(o).z];
   const u = { x: (o.b.x - o.a.x) / l, z: (o.b.z - o.a.z) / l };
   const droit = Math.abs(((v.b.x - v.a.x) * u.x + (v.b.z - v.a.z) * u.z) / (segLength(v) || 1));
-  return v.type === o.type && droit > 0.98 && Math.abs(x * u.x + z * u.z) < 0.35 && Math.abs(x * u.z - z * u.x) < 0.45 && Math.abs(segLength(v) - l) < 0.15;
+  return droit > 0.98 && Math.abs(x * u.x + z * u.z) < 0.35 && Math.abs(x * u.z - z * u.x) < 0.45;
 };
 
 /** Deux façades à moins de cela l'une de l'autre n'en font qu'une : le bruit de deux scans. */
