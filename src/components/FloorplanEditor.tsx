@@ -614,7 +614,7 @@ import {
 } from '../geometry/cotes';
 import { astuce } from '../ui/astuce';
 import { haptic, releaseHaptic } from '../ui/haptic';
-import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement, type PlaceDuDoigt } from '../ui/geste';
+import { creerPrise, estUnGlissement, placeDuDoigt, torsionDuPincement, type PlaceDuDoigt } from '../ui/geste';
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
@@ -8180,7 +8180,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           onRefus={signalerRefus}
                           onTap={
                             onSelectObject
-                              ? (q) => {
+                              ? (q, hesite) => {
                                   // Dans la marge de la table, le doigt est sur sa chaise :
                                   // c'est elle qu'il veut, pas relâcher la table.
                                   // Le plus petit d'abord : la table basse, pas le tapis dessous.
@@ -8192,7 +8192,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                                       : undefined;
                                   // Une phrase prend la place des flèches : ce premier appui les
                                   // rappelle (voir `retenuIci`), le suivant relâche.
-                                  onSelectObject(voisin?.id ?? (retenuPar ? o.id : null));
+                                  onSelectObject(voisin?.id ?? (retenuPar || hesite ? o.id : null));
                                 }
                               : undefined
                           }
@@ -9349,7 +9349,7 @@ export function CeilingDragHandle({
   const tapRef = useRef(onTap);
   tapRef.current = onTap;
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -9386,11 +9386,8 @@ export function CeilingDragHandle({
         },
         onPanResponderRelease: (_e, g) => {
           releaseHaptic('accroche');
-          // Le doigt n'a pas glissé : il a touché. Le seuil est celui de
-          // toute l'app (`GLISSEMENT_MIN`), et c'est le MÊME des deux côtés
-          // — sinon il resterait entre les deux une zone où le geste n'est
-          // ni un tap ni un glissement, et où lever le doigt ne fait rien.
-          if (estUnTap(g.dx, g.dy)) tapRef.current?.();
+          // Le doigt n'a pas glissé : il a touché.
+          if (!seuil.hesite(g.dx, g.dy)) tapRef.current?.();
         },
         onPanResponderTerminate: () => releaseHaptic('accroche'),
       }),
@@ -9489,9 +9486,10 @@ export function ObjectDragHandle({
    * Un appui sans glisser. Il tombait dans le vide : la poignée prend le
    * doigt au poser, et rien sous elle ne le recevait — ni la prise posée
    * derrière le meuble, ni le meuble lui-même pour le relâcher. Le point
-   * touché est rendu : la poignée déborde sur les voisins.
+   * touché est rendu : la poignée déborde sur les voisins. `hesite` : le
+   * doigt a bougé un peu, sans rien déplacer ; il ne relâche pas le meuble.
    */
-  onTap?: (q?: { x: number; y: number }) => void;
+  onTap?: (q?: { x: number; y: number }, hesite?: boolean) => void;
   objectId: string;
   center: { x: number; y: number };
   /** Demi-largeur et demi-hauteur de l'emprise à l'écran. */
@@ -9549,7 +9547,7 @@ export function ObjectDragHandle({
   live.current = { mapping, raw, onRefus, onTap, center, half };
   const appui = useRef({ x: 0, y: 0 });
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   /** Les murs du geste et leurs faces, lus une fois à l'appui. */
   const prepare = useRef<{
     murs: WallSeg[];
@@ -9734,9 +9732,14 @@ export function ObjectDragHandle({
           range rien : un simple tap ne doit pas déplacer un meuble que le
           relevé a posé de travers exprès.
         */
-        onPanResponderRelease: () => {
+        onPanResponderRelease: (_e, g) => {
           releaseHaptic('butee');
           live.current.onRefus?.(false);
+          // Glissé d'un trait puis tenu : plus aucun mouvement n'est venu le dire.
+          if (!dernierVise.current && seuil.franchi(g.dx, g.dy)) {
+            const d = live.current.mapping.deltaToMeters(g.dx, g.dy);
+            dernierVise.current = { x: startRef.current.x + d.x, z: startRef.current.z + d.z };
+          }
           const vise = dernierVise.current;
           if (vise) {
             poserAuLacher(vise);
@@ -9745,7 +9748,7 @@ export function ObjectDragHandle({
             // Rien de visé : c'était un appui. Il relâche le meuble, comme
             // un appui sur un meuble déjà choisi — et ce qu'il cachait
             // redevient touchable.
-            live.current.onTap?.(appui.current);
+            live.current.onTap?.(appui.current, seuil.hesite(g.dx, g.dy));
           }
         },
         /*
@@ -9828,7 +9831,7 @@ export function GroupeDragHandle({
 }) {
   const live = useRef({ ids, mapping, onTap, box });
   live.current = { ids, mapping, onTap, box };
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   const depart = useRef<Record<string, { x: number; z: number }>>({});
   const dernier = useRef<{ dx: number; dz: number } | null>(null);
   const appui = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -9857,12 +9860,13 @@ export function GroupeDragHandle({
           dernier.current = { dx: d.x, dz: d.z };
           useScanStore.getState().deplacerMeubles(live.current.ids, d.x, d.z, { depuis: depart.current });
         },
-        onPanResponderRelease: () => {
-          const d = dernier.current;
+        onPanResponderRelease: (_e, g) => {
+          const tenu = !dernier.current && seuil.franchi(g.dx, g.dy) ? live.current.mapping.deltaToMeters(g.dx, g.dy) : null;
+          const d = dernier.current ?? (tenu && { dx: tenu.x, dz: tenu.z });
           if (d) {
             useScanStore.getState().deplacerMeubles(live.current.ids, d.dx, d.dz, { depuis: depart.current, ranger: true });
             finirLeGeste();
-          } else {
+          } else if (!seuil.hesite(g.dx, g.dy)) {
             live.current.onTap?.(appui.current);
           }
           dernier.current = null;
@@ -9932,7 +9936,7 @@ export function RotateHandle({
   const live = useRef({ at, center, raw, viewRot, frame });
   live.current = { at, center, raw, viewRot, frame };
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -10151,7 +10155,7 @@ export function SideHandle({
     profondeur: number;
   } | null>(null);
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   /** Les chaises de la table qu'on étire, lues à l'appui : elles se replacent autour. */
   const suite = useRef<ReturnType<typeof tableeAuDoigt>>(null);
   /** La course montrée en vol, que le magasin n'a pas encore reçue. */
@@ -10426,7 +10430,7 @@ function WallRotateHandle({
     collait: false,
   });
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -10654,7 +10658,7 @@ function CornerHandle({
   const styles = getStyles(useTheme());
   const startRef = useRef({ x: corner.x, z: corner.z });
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   /*
     LE GESTE EST CRÉÉ UNE FOIS. Il lit le coin et la projection courants par
     une référence : recréé à chaque image (le coin bouge sous le doigt), il

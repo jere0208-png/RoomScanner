@@ -74,11 +74,9 @@ export const MUR_TIRE_MIN_PX = 32;
  */
 const MUR_COURT_M = 0.27;
 /**
- * … mais plus court que `MUR_TIRE_MIN_PX`, c'est le TEMPS qui le sépare d'un
- * appui : un doigt qui dérape est déjà levé (ms).
+ * La course d'un mur tiré sans hâte (au-delà d'`APPUI_MAX_MS`), à cette échelle :
+ * jamais moins qu'un glissé d'iOS. Plus vite, c'est un appui qui dérape.
  */
-export const MUR_COURT_MS = 180;
-/** La course d'un mur tiré sans hâte, à cette échelle : jamais moins qu'un glissé d'iOS. */
 export const courseDUnMur = (parMetre: number) => Math.max(GLISSEMENT_MIN, Math.min(MUR_TIRE_MIN_PX, MUR_COURT_M * parMetre));
 /**
  * Un mur qui s'arrête à moins de ceci d'un autre va jusqu'à lui (points, et
