@@ -127,6 +127,17 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **Leçon** : deux pièces décollées le temps d'un pas gardent chacune une face figée (`faceTenue`) : la surface perd sept centimètres sur un côté sans qu'aucun mur n'ait bougé. Comparer les surfaces, pas seulement les murs.
 - **À voter** : le mur coupé en deux doit-il afficher sa longueur totale ?
 
+### Votes sur les objets, où reprendre (`tour8/votes-objets`, 02/01/2027)
+- **Copie garnie (90)** : `copierUnMeuble` (`scanStore`), compagnons lus par `ceQuiVaAvec`. Un lit sans place sur son mur se tourne vers un autre, d'un bloc (`copierLeBloc`, `tour`).
+- **Tapis de bain écarté (91)** : sa place voulue se garde dans `voulu`, champ facultatif de l'objet ; SCHEMA_PLAN reste à 4, un ancien plan s'ouvre tel quel. Déplacé à la main, il y reste.
+- **3D un peu inclinée (96)** : `vueDOuverture` (30°, orientation du plan gardée) cadre dans la bande du plan (`bandeDuPlan`). La course part de la vue du plan et y mène l'œil : React ne pose AUCUNE orbite entre les deux, sinon l'œil saute. `avanceDeLOeil` part lentement, le temps que le plan s'efface. Rien de changé en Swift.
+- **Après l'ouverture** : `enTournant` passe en 25° au cadrage qui tient à tout angle ; « Recentrer » et un autre étage rendent celui de l'ouverture.
+- **Meuble haut au mur (99)** : `reglagesDuMeuble`, portes par `portesDuMeubleHaut`.
+- **Distance impossible (100)** : chaque essai part de l'objet d'avant la saisie. Les autres champs n'écrivent qu'à la validation : rien à y changer.
+- **Le mur ne défile que sous le doigt** au bord de l'écran (`LISIERE`, `PoserAuMur`).
+- **Leçon** : au banc, filmer le passage horloge arrêtée (`page.clock.pauseAt`, puis 20 ms à la fois). En temps réel, la machine saute des images et montre un faux défaut, ou en cache un vrai.
+- **À regarder sur un vrai iPhone** : le départ d'un plan très zoomé, où la maison rétrécit pendant que le plan s'efface.
+
 ### Hasard net, où reprendre (`tour8/hasard-net`, 02/01/2027)
 - **Fait** : un mur écrasé à moins d'un centimètre s'en va et son coin se ferme au bout de la cote tapée (`coinsDesEcrases`) ; un côté de pièce tiré de moins d'un centimètre n'a rien tiré ; la baie qui n'a plus de mur assez long se rabote au sien ; la cloison libre dont un bout touche le contour ne retire rien à la surface, le poteau collé au mur retire son tour (`massifsDedans`) ; l'appareil du bout de la face dehors revient au bord quand le mur d'angle part ; une pièce neuve ne se pose plus dans une pièce qui a perdu un mur.
 - **Fait aussi** : lâché sur une étagère murale pleine ou trop haute, l'objet reste sur son meuble et l'app dit pourquoi ; le meuble devant qui une porte arrive avec son mur se décale d'un pas (jamais s'il est fixe, verrouillé ou à sa tablée).
