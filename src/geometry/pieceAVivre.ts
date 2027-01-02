@@ -19,6 +19,7 @@ import { solDesMurs, hauteurDeLaPiece, type Pt, type RoomPart, type WallSeg } fr
 import { modeleVu, type RoomKind } from './furniture';
 import type { IdeeDeMeubles, MeubleDIdee, PieceAVivre, UsageDeMeubles } from './ideesDeMeubles';
 import { equipeeEnCuisine, estCuisine, roomUse } from './nfc15100';
+import { passageDuMeuble } from './passage';
 import { pieceAMeubler } from './pieceAMeubler';
 import type { MeublePose } from './poseMeubles';
 import { aHauteurDuPlateau } from './posesSurMeubles';
@@ -104,6 +105,21 @@ function dosAuMur(m: MeublePose, contour: Pt[]): MeublePose {
   return jour(-1) < 0.3 && jour(1) > 0.5 ? { ...m, yaw: m.yaw + Math.PI } : m;
 }
 
+/** Les portes, jusqu'à cette pièce : le juge est celui de la fiche du meuble. Une réponse par article, gardée. */
+function parLesPortes(plan: PlanAMeubler, roomId: string, contour: Pt[]): PieceAVivre['passe'] {
+  const dits = new Map<string, boolean>();
+  const transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, contour[0].x, 0, contour[0].z, 1];
+  const nu = { walls: plan.walls, openings: plan.openings, rooms: plan.rooms };
+  return (a) => {
+    let oui = dits.get(a.cle);
+    if (oui === undefined) {
+      oui = passageDuMeuble({ id: 'essai', category: a.category, modele: a.cle, width: a.width, depth: a.depth, height: a.height, roomId, transform } as ObjectData, nu)?.ok !== false;
+      dits.set(a.cle, oui);
+    }
+    return oui;
+  };
+}
+
 export interface PieceLue {
   piece: PieceAVivre;
   /** Ceux qui s'en vont si on pose une idée. */
@@ -137,6 +153,7 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
       ...lue,
       meubles: lue.meubles.map((m) => dosAuMur(m, lue.contour)),
       usage,
+      passe: parLesPortes(plan, roomId, lue.contour),
       // Sous une pente, on meuble pour le mur le plus bas : rien ne se cogne.
       hauteur: usage === 'exterieur' ? 9 : Math.min(h, ...murs.map((w) => w.height).filter((x) => x > 1)),
       cuisineOuverte: usage === 'sejour' && (estCuisine(room.name, room.kind) || (/studio|loft|piece (de vie|principale)/i.test(room.name) && !cuisineAilleurs)),
