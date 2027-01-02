@@ -2614,6 +2614,7 @@ export function ResultScreen() {
   const [decorant, setDecorant] = useState(false);
   /** « Décorer » se rouvre après un détour : « Avant » y reste la pièce de la première ouverture. */
   const repriseDuDecor = useRef(false);
+  const poseeAuMur = useRef<string | null>(null);
   const rouvrirLeDecor = () => {
     repriseDuDecor.current = true;
     setDecorant(true);
@@ -7550,8 +7551,9 @@ export function ResultScreen() {
                               relais={auMur.relais}
                               onHors={auMur.mettreHors}
                               onCadrer={auMur.cadrer}
-                              onFinir={() => {
+                              onFinir={(objet) => {
                                 auMur.sortir();
+                                poseeAuMur.current = objet ?? null;
                                 // Venu de « Décorer », on y retourne.
                                 if (!duDecor.current) return;
                                 duDecor.current = false;
@@ -10258,6 +10260,7 @@ export function ResultScreen() {
         dejaFaits={lampesPosees}
         onDecoree={setDecoree}
         reprise={repriseDuDecor.current}
+        posee={poseeAuMur.current}
         chercherMur={auMur.chercher}
         onMur={peutPoserAuMur() ? (touche) => {
           repriseDuDecor.current = false;

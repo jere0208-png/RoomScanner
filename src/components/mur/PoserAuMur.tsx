@@ -165,7 +165,8 @@ export function PoserAuMur({
   ouvert: MurOuvert;
   relais: React.MutableRefObject<AppuiSurLeMur | null>;
   onHors: (ids: string[]) => void;
-  onFinir: () => void;
+  /** `objet` : ce qu'on avait en main. */
+  onFinir: (objet?: string) => void;
   /** Le mur s'approche de l'objet choisi ; `null`, il recule. */
   onCadrer: (cible: { x: number; w: number } | null, partir?: (aller: () => void) => void) => void;
 }) {
@@ -671,7 +672,7 @@ export function PoserAuMur({
     finirLaCote();
     haptic('succes');
     tenus.rendre();
-    onFinir();
+    onFinir(cadres ? cadres[0].id : objet?.id);
   };
 
   relais.current = (x, y) => {
