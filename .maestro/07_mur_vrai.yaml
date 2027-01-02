@@ -1,0 +1,68 @@
+# Le tableau posé par les idées, sur le mur qu'on touche ensuite (branche d'essai, jamais réunie).
+appId: ${APP_ID}
+name: Mur vrai
+---
+- launchApp:
+    clearState: true
+- runFlow: commun/vers-accueil.yaml
+- tapOn: "Dessiner un plan sans scanner"
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn: "Séjour.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn:
+    text: "Fermer"
+    optional: true
+- tapOn:
+    text: "Terminer"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn: "Décorer"
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    point: "87%,57%"
+- waitForAnimationToEnd:
+    timeout: 9000
+- tapOn:
+    point: "25%,57%"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${THEME}-m1-idees
+- tapOn:
+    point: "50%,94%"
+# La pièce se meuble, « Décorer » revient : on attend l'onglet, puis sa consigne.
+- extendedWaitUntil:
+    visible: ".*Touchez un mur.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 8000
+- repeat:
+    times: 4
+    while:
+      notVisible: ".*pour y poser un objet.*"
+    commands:
+      - tapOn:
+          point: "89%,57%"
+      - extendedWaitUntil:
+          visible: ".*pour y poser un objet.*"
+          timeout: 6000
+          optional: true
+- takeScreenshot: ${THEME}-m2-decorer
+- repeat:
+    times: 3
+    while:
+      notVisible: "Poser sur ce mur"
+    commands:
+      - tapOn:
+          point: "67%,32%"
+      - extendedWaitUntil:
+          visible: "Poser sur ce mur"
+          timeout: 15000
+          optional: true
+- takeScreenshot: ${THEME}-m3-mur-aussitot
+- waitForAnimationToEnd:
+    timeout: 12000
+- takeScreenshot: ${THEME}-m4-mur-pose
