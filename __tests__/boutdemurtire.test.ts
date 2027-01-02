@@ -159,5 +159,7 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
     }
     if (process.env.COMPTES) process.stdout.write(`${plan} : ${n} gestes, ${bouges} bougent, dont ${arretes} arrêtés ; ${restes} ne bougent pas\n`);
     expect(mal).toEqual([]);
+    // Aucun mur de ces logements n'est coincé : trop loin, il va jusqu'où il peut.
+    expect(restes).toBe(0);
   });
 });

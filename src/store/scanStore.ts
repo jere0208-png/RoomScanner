@@ -15920,7 +15920,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const enVol = !!essaiABlanc;
       const decider = () => {
         for (const { mur, pas, le } of voulus) {
-          const cle = `${mur.id}:${Math.sign(pas)}:${vuDe ?? ''}:${faits.map((f) => `${f.mur.id}=${f.pas}`).join()}`;
+          // Le sens dans le logement, pas celui du trait : du mur d'à côté, le même signe disait l'inverse.
+          const vers = [le.x, le.z].map((v) => Math.round(v * Math.sign(pas) * 50)).join();
+          const cle = `${mur.id}:${vers}:${vuDe ?? ''}:${faits.map((f) => `${f.mur.id}=${f.pas}`).join()}`;
           const su = connues.get(cle) ?? { ok: 0, ko: Infinity, baies: false };
           connues.set(cle, su);
           const { walls, rooms, openings, objects, fixtures } = get();
