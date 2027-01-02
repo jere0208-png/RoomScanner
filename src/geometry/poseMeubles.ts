@@ -730,17 +730,26 @@ export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt }
   const seul = appeles.length === 0;
   const large = AU_LARGE.test(a.cle);
   const milieu = large || SIEGE.test(a.cle);
+  /*
+    UNE DEUXIÈME TABLE NE SE COLLE PAS À LA PREMIÈRE — superviseur design,
+    02/01/2027 : la table pliante se posait contre la table à manger, dépliée au
+    milieu du séjour. On tourne autour de chacune ; et une pliante qui vient en
+    plus se range d'abord contre un mur libre.
+  */
+  const tables = estTable(a) ? piece.meubles.filter(estTable) : [];
+  const enPlus = tables.length > 0 && /^tablePliante/.test(a.cle);
+  const serrees = (c: Candidat): number => (tables.length === 0 ? 0 : [PASSAGE, PASSAGE / 2, 0.05].filter((air) => tables.some((t) => seCroisent(emprise(poseDe(a, c), 0), emprise(t, -air)))).length);
   const tous = [
     ...appeles,
     // Personne ne l'attend, ou sa place est prise : les murs, sinon le milieu.
-    ...(milieu && !seul ? [] : auxMurs(piece, murs, a).map((c) => ({ ...c, note: c.note + (milieu ? 2.5 : seul ? 0 : 1) }))),
-    ...(milieu ? auLarge(piece, murs, a, o.pres).map((c) => ({ ...c, note: c.note + (seul ? 0 : 1.5) })) : []),
+    ...(milieu && !seul ? [] : auxMurs(piece, murs, a).map((c) => ({ ...c, note: c.note + (enPlus ? 0 : milieu ? 2.5 : seul ? 0 : 1) }))),
+    ...(milieu ? auLarge(piece, murs, a, o.pres).map((c) => ({ ...c, note: c.note + (enPlus ? 2.5 : seul ? 0 : 1.5) })) : []),
   ];
   const notes: Place[] = [];
   for (const c of tous) {
     const defauts = jugerSurPlace(piece, poseDe(a, c), true);
     if (!tient(defauts)) continue;
-    const cout = defauts.reduce((s, d) => s + COUT[d.sorte] * (d.sorte === 'fenetre' && CACHERAIT.test(a.cle) ? 4 : 1) + (d.onEnSort ? ON_EN_SORT * (1 + d.couvre!) : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0);
+    const cout = defauts.reduce((s, d) => s + COUT[d.sorte] * (d.sorte === 'fenetre' && CACHERAIT.test(a.cle) ? 4 : 1) + (d.onEnSort ? ON_EN_SORT * (1 + d.couvre!) : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0) + serrees(c) * COUT.recul;
     notes.push({ ...c, note: c.note + cout, defauts });
   }
   // À égalité, le premier trouvé : la même pièce rend toujours les mêmes places.
