@@ -80,6 +80,7 @@ async function envoi(plan: Plan, document: 'onCsv' | 'onDxf' | 'onMaterial', ele
   return {
     texte: String(texte.mock.calls[texte.mock.calls.length - 1]?.[0] ?? ''),
     liste: materiel.mock.calls[0]?.[1] as MaterialList,
+    mots: materiel.mock.results[0] ? feuilles(materiel.mock.results[0].value as Uint8Array).flat().map((m) => m.mot) : [],
   };
 }
 const rubrique = (csv: string, titre: string) =>
@@ -121,6 +122,11 @@ describe('les meubles portent leur nom', () => {
     const { texte } = await envoi({ ...t3(), objects: [] }, 'onCsv', false);
     expect(texte).toContain('MÉTRÉ PAR PIÈCE');
     expect(texte).not.toContain('MEUBLES');
+  });
+
+  it('et, avec l’électricité mais sans appareil, aucune rubrique n’est vide', async () => {
+    const { texte } = await envoi({ ...t3(), objects: [], fixtures: [], ceiling: [] }, 'onCsv', true);
+    for (const b of texte.trimEnd().split('\r\n\r\n').slice(1)) expect([b.split('\r\n')[0], b.split('\r\n').length > 2]).toEqual([b.split('\r\n')[0], true]);
   });
 
   it.each([
@@ -268,6 +274,13 @@ describe('deux niveaux aux mêmes noms de pièces', () => {
     expect(pieces).toContain('Chambre (R+1)');
     expect(pieces).toContain('Chambre 2 (R+1)');
     expect([...pieces].filter((n) => !/\((RDC|R\+1)\)$/.test(n))).toEqual([]);
+  });
+  it('à la liste du matériel, ni nom de circuit coupé, ni deux constats jumeaux', async () => {
+    const { liste, mots } = await envoi(surDeuxNiveaux(t3()), 'onMaterial', true);
+    expect(mots.filter((m) => /\x85|…/.test(m))).toEqual([]);
+    const constats = liste.issues.map((i) => i.message);
+    expect(constats.filter((m) => /quipotentielle/.test(m))).toHaveLength(2);
+    expect(new Set(constats).size).toBe(constats.length);
   });
   it('un seul niveau garde ses noms nus', async () => {
     const { liste } = await envoi(t3(), 'onMaterial', true);

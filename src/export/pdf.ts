@@ -9567,14 +9567,17 @@ export function buildMaterialPdf(
       P_CABLE - 48 - P_PIECES,
     );
     const notes = c.note ? wrapText(c.note, 8, w - 14) : [];
-    const h = pieces.length * 12 + 4 + (notes.length > 0 ? notes.length * 10 + 7 : 0);
+    // Sur deux lignes, jamais coupé : la fin du nom dit l'étage.
+    const nom = wrapText(`${marques.get(c.id)} · ${c.label}`, 9.5, P_PIECES - x0 - 8);
+    const lignes = Math.max(pieces.length, nom.length);
+    const h = lignes * 12 + 4 + (notes.length > 0 ? notes.length * 10 + 7 : 0);
     need(h);
-    d.text(fitText(`${marques.get(c.id)} · ${c.label}`, 9.5, P_PIECES - x0 - 8), x0, y, 9.5, INK, { align: 'left' });
+    nom.forEach((l, i) => d.text(l, x0, y - i * 12, 9.5, INK, { align: 'left' }));
     pieces.forEach((l, i) => d.text(l, P_PIECES, y - i * 12, 9, GREY, { align: 'left' }));
     // Le métré, à même la ligne du circuit : c'est là qu'on le cherche au moment de chiffrer.
     d.text(c.cable ? `${c.cable} m` : '—', P_CABLE, y, 9.5, INK, { align: 'right' });
     d.text(protection, x0 + w, y, 9.5, INK, { align: 'right' });
-    y -= pieces.length * 12;
+    y -= lignes * 12;
     if (notes.length > 0) {
       for (const l of notes) {
         d.text(l, x0 + 14, y, 8, GREY, { align: 'left' });

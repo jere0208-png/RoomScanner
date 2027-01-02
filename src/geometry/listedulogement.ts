@@ -183,6 +183,8 @@ export function constatsDuLogement(tout: {
   // Rien de posé dans la maison : la norme n'a encore rien à en dire.
   if (fixtures.length + ceiling.length === 0) return [];
   const logement = { ...logementEntier(piecesComprises(walls, rooms, objects), fixtures, ceiling), rangees: rangeesDuTableau(tout) };
+  // Deux « Salle de bains : liaison équipotentielle » à deux étages : chacune dit le sien.
+  const noms = nomsDansLaMaison(rooms);
   const dits = new Set<string>();
   const constats = niveauxPresents(walls, rooms)
     .sort((a, b) => a - b)
@@ -192,7 +194,7 @@ export function constatsDuLogement(tout: {
       const entrees = avecEauRelevee(roomInputsOf(nommees, roomParts(x.walls, nommees), x.objects, rooms), x.objects);
       const placement = fixturePlacement(x.fixtures, x.walls, entrees);
       return checkElectrical(
-        entrees,
+        entrees.map((r) => ({ ...r, name: noms.get(r.id) ?? r.name })),
         x.fixtures,
         wallToRooms(entrees),
         placement,

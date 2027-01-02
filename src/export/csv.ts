@@ -156,7 +156,9 @@ export function buildMetreCsv(
 ): string {
   const portee = touteLaMaison ? ' — TOUTE LA MAISON' : '';
   const out: string[] = [];
-  const section = (titre: string, entete: string[]) => {
+  // Une rubrique sans ligne ne s'écrit pas : son titre et ses colonnes vides feraient croire à un manque.
+  const section = (titre: string, entete: string[], remplie = true) => {
+    if (!remplie) return;
     if (out.length > 0) out.push('');
     out.push(ligne([titre]));
     out.push(ligne(entete));
@@ -223,7 +225,7 @@ export function buildMetreCsv(
     'Usage',
     'Désignation',
     'Quantité',
-  ]);
+  ], list.rooms.some((r) => r.rows.length > 0));
   for (const r of list.rooms) {
     for (const a of r.rows) {
       out.push(ligne([r.room, r.use, a.label, a.quantity]));
@@ -239,7 +241,7 @@ export function buildMetreCsv(
     'Disjoncteur (A)',
     'Câble (m)',
     'Pièces',
-  ]);
+  ], list.circuits.length > 0);
   // Le repère d'abord : c'est lui qu'on lit sur le plan et au tableau.
   const marques = circuitMarks(list.circuits);
   for (const c of list.circuits) {
@@ -266,7 +268,7 @@ export function buildMetreCsv(
     'Type',
     'Calibre (A)',
     'Circuits protégés',
-  ]);
+  ], list.differentials.length > 0);
   const reperesDesDiffs = differentielMarks(list.differentials);
   for (const [i, d] of (list.differentials as Differential[]).entries()) {
     const siens = circuitsDuDifferentiel(d, list.circuits).map((c) => `${marques.get(c.id)} ${c.label}`);
@@ -276,7 +278,7 @@ export function buildMetreCsv(
   }
 
   // -------------------------------------------------------------- tableau
-  section(`TABLEAU${portee}`, ['Désignation', 'Quantité']);
+  section(`TABLEAU${portee}`, ['Désignation', 'Quantité'], list.board.length > 0);
   // Quantité zéro = un total (le câble en mètres), pas un article : la
   // cellule reste vide plutôt que d'écrire un « 0 » qui s'additionnerait.
   for (const b of list.board) {
