@@ -353,7 +353,7 @@ export function placeDeLaCopie(
     { x: -long.x * dx, z: -long.z * dx },
     { x: -long.z * dz, z: long.x * dz },
     { x: long.z * dz, z: -long.x * dz },
-    ...(leLong ? Array.from({ length: 400 }, (_, i) => ((i >> 1) + 1) * (i % 2 ? -0.05 : 0.05)).map((d) => ({ x: long.x * d, z: long.z * d })) : []),
+    ...(leLong ? Array.from({ length: 401 }, (_, i) => ((i + 1) >> 1) * (i % 2 ? 0.05 : -0.05)).map((d) => ({ x: long.x * d, z: long.z * d })) : []),
     ...ailleurs.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)),
   ].find(tient);
   return place ? decalee(place) : null;

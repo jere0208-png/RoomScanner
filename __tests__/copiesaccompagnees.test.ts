@@ -174,9 +174,39 @@ describe('un lit', () => {
       expect(Math.min(dos[0], dos[1], 9 - dos[0], 6 - dos[1])).toBeLessThan(t ? 0.12 : 0.02);
     }
   });
+  /*
+    AU BANC, À 7 × 4 M : plus de place le long du mur, la copie partait au milieu de la pièce, et le
+    plan la montrait tête au mur d'en face, ses chevets à ses pieds.
+  */
+  it('pas de place sur son mur : contre un autre, chevets à la tête, et chacun porte encore sa lampe', async () => {
+    const compte = { auMur: 0, ailleurs: 0 };
+    for (const lit of LITS) for (const [L, P] of [[7, 4], [6, 4.5], [5, 5], [4.4, 4.4], [4, 6], [3.6, 5]]) for (const [g, d, tete] of [[true, true, false], [true, true, true], [true, false, false]] as const) {
+      const eux = chambre(lit, L / 2, g, d, tete);
+      const lampe = meuble('l', 'lampeChevet', eux[1].transform[12], eux[1].transform[14], { bas: catalogItem('chevet')!.h });
+      piece(L, P, [...eux, lampe]);
+      const { neufs, mal, chef } = await copier(() => st().dupliquerMeuble('lit'));
+      const cas = [lit, L, P, tete];
+      expect([...cas, mal]).toEqual([...cas, []]);
+      if (!chef) continue;
+      const au = (o: ObjectData, k: number) => ({ x: o.transform[12] - o.transform[2] * o.depth * k, z: o.transform[14] + o.transform[0] * o.depth * k });
+      const dos = au(chef, 0.5);
+      if (Math.min(dos.x, dos.z, L - dos.x, P - dos.z) > (tete ? 0.12 : 0.02)) { compte.ailleurs++; continue; }
+      compte.auMur++;
+      for (const c of neufs.filter((o) => o.modele === 'chevet')) {
+        const [a, b] = [dos, au(chef, -0.5)].map((q) => Math.hypot(q.x - c.transform[12], q.z - c.transform[14]));
+        expect([...cas, a < b]).toEqual([...cas, true]);
+      }
+      if (neufs.some((o) => o.modele === 'chevet') && g) {
+        const la = neufs.find((o) => o.modele === 'lampeChevet');
+        if (la) expect([...cas, Math.min(...neufs.filter((o) => o.modele === 'chevet').map((c) => Math.hypot(c.transform[12] - la.transform[12], c.transform[14] - la.transform[14]))) < 0.2]).toEqual([...cas, true]);
+      }
+    }
+    if (process.env.DIRE) console.log('lit tourné', JSON.stringify(compte));
+    expect(compte.auMur).toBeGreaterThan(compte.ailleurs * 4);
+  });
   it('un seul chevet a la place : l’autre ne se pose pas, et c’est dit', async () => {
     // Entre le premier lit et le mur de droite : un lit, un chevet.
-    piece(3.7, 2.9, chambre('lit90', 0.95, true, true));
+    piece(3.7, 2.6, chambre('lit90', 0.95, true, true));
     const { neufs, mal, mot } = await copier(() => st().dupliquerMeuble('lit'));
     expect([mal, noms(neufs)]).toEqual([[], ['chevet', 'lit90']]);
     expect(mot).toBe('Pas la place pour une table de chevet : copie faite sans.');

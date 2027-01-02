@@ -6992,23 +6992,33 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * PLUSIEURS MEUBLES D'UNE PIÈCE, D'UN BLOC : écarts gardés, à la place libre la plus
    * proche. Ce qui tient au mur doit en retrouver un. Null : la pièce n'a pas la place.
    */
-  const copierLeBloc = (siens: ObjectData[], vu: (o: ObjectData) => boolean, encore: (copies: ObjectData[]) => boolean = () => true, leLong = false): string[] | null => {
+  const copierLeBloc = (siens: ObjectData[], vu: (o: ObjectData) => boolean, encore: (copies: ObjectData[]) => boolean = () => true, leLong = false, tour = 0): string[] | null => {
     const st = get();
     const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === siens[0].roomId)) ?? st.niveauCourant);
+    /** `tour` : le bloc se tourne autour du premier, son dos aussi près du mur d'en face que du sien. */
+    const auDos = (o: ObjectData) => castToWall({ x: o.transform[12], z: o.transform[14] }, { x: -o.transform[2], z: o.transform[0] }, jeu.walls) ?? 0;
+    let pivot = siens[0];
+    if (tour !== 0) {
+      pivot = meubleTourne(pivot, Math.atan2(pivot.transform[2], pivot.transform[0]) + tour) ?? pivot;
+      const recul = auDos(pivot) - auDos(siens[0]);
+      pivot = decale(pivot, -pivot.transform[2] * recul, pivot.transform[0] * recul);
+    }
+    const vire = (o: ObjectData) => (tour === 0 ? o : o === siens[0] ? pivot : suivreSonBain(o, siens[0], pivot));
+    const modeles = siens.map(vire);
     const contour = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === roomOf(siens[0]))?.surface?.pts;
     if (!contour) return null;
     const sol = solSous(st, siens[0]);
-    const charges = siens.map((o) => toutCeQuIlPorte(o, duMemeEtage(st, o), sol));
+    const charges = siens.map((o) => toutCeQuIlPorte(o, duMemeEtage(st, o), sol).map(vire));
     const auMur = siens.map((o) => tientAuMur(st, o));
     const tient = (copies: ObjectData[], vus: boolean) =>
       copies.every((c, i) => {
         if (vus && !vu(c)) return false;
         if (auMur[i] && !murDeLObjet(jeu.walls, c)) return false;
-        const [dx, dz] = [c.transform[12] - siens[i].transform[12], c.transform[14] - siens[i].transform[14]];
+        const [dx, dz] = [c.transform[12] - modeles[i].transform[12], c.transform[14] - modeles[i].transform[14]];
         return charges[i].every((o) => !st.objects.some((x) => seGenent(decale(o, dx, dz), x)));
       }) && encore(copies);
     const placer = (vus: boolean) =>
-      placeDeLaCopie({ table: siens[0], chaises: siens.slice(1) }, jeu.walls, facesDesMurs(jeu.walls), contour, st.objects, (c) => tient(c, vus), leLong);
+      placeDeLaCopie({ table: modeles[0], chaises: modeles.slice(1) }, jeu.walls, facesDesMurs(jeu.walls), contour, st.objects, (c) => tient(c, vus), leLong);
     const copies = (placer(true) ?? placer(false))?.map((o) => double(o));
     if (!copies) return null;
     siens.forEach((o, i) => {
@@ -7095,7 +7105,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const adosse = (o: ObjectData) => (castToWall({ x: o.transform[12], z: o.transform[14] }, { x: -o.transform[2], z: o.transform[0] }, jeu.walls) ?? 9) < o.depth / 2 + 0.25;
     const auMur = adosse(obj);
     /** Tous ensemble, à la même place les uns des autres. */
-    const tousEnsemble = () =>
+    const tousEnsemble = (tour = 0) =>
       copierLeBloc([obj, ...siens], vu, (copies) =>
         (!auMur || adosse(copies[0])) &&
         copies.every((c, i) => {
@@ -7103,13 +7113,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           return lieu.gene({ ...c, id: '' }, copies[0], st.objects) < A_DIRE && sonBain(c, [...st.objects, { ...copies[0], id: '' }])?.id === '';
         }),
         auMur,
+        tour,
       );
     pushHistory(`copieGarnie:+${numeroNeuf('mb')}`);
     const avant = suiteDuGeste;
     suiteDuGeste = true;
     try {
       const auLit = bains.size === 0 && /^bed$/i.test(obj.category);
-      const dUnBloc = auLit ? tousEnsemble() : null;
+      // Plus de place sur son mur : il se tourne vers un autre, plutôt que d'aller au milieu, ses chevets à ses pieds.
+      const dUnBloc = auLit ? [0, Math.PI, Math.PI / 2, -Math.PI / 2].slice(0, auMur ? 4 : 1).reduce<string[] | null>((mis, tour) => mis ?? tousEnsemble(tour), null) : null;
       if (dUnBloc) return dUnBloc[0];
       const nue = copierNu(id, vu);
       const q = nue && get().objects.find((o) => o.id === nue);
