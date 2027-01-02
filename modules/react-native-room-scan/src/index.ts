@@ -761,6 +761,12 @@ export interface ScanResult {
    * `geometry/passagesRecales`). Absent quand il n'y en a qu'un.
    */
   lots?: string[][];
+  /**
+   * Les murs et les baies de chaque scan (un par lot), tels qu'il les a vus.
+   * Seulement quand l'iPhone les a réunis lui-même et n'a pas tout rendu : de
+   * quoi vérifier qu'aucune pièce n'y a disparu (voir `geometry/reunionSure`).
+   */
+  scans?: SurfaceData[][];
   /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
   manque?: 'piece' | 'peutEtre' | 'partie';
   /**

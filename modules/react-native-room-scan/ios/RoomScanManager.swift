@@ -1724,6 +1724,16 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       let connus = Set(lots.flatMap { $0 })
       reprises["reconnus"] = walls.isEmpty ? 0 : walls.filter { connus.contains($0.identifier.uuidString) }.count * 100 / walls.count
     }
+    /*
+      RÉUNIS PAR L'IPHONE, UN MUR AU MOINS A DISPARU : fondu dans un autre, ou
+      rebaptisé. Chaque scan part aussi tel qu'il a vu, et le plan vérifie
+      qu'aucune pièce ne s'y est perdue (voir `geometry/reunionSure`).
+    */
+    let rendus = Set(walls.map { $0.identifier })
+    let scans: [[CapturedRoom]] = lots.count > 1 && reunis.contains { r in r.piece.walls.contains { !rendus.contains($0.identifier) } }
+      ? reunis.reduce(into: [(repere: Int, pieces: [CapturedRoom])]()) { out, r in
+        if let i = out.firstIndex(where: { $0.repere == r.repere }) { out[i].pieces.append(r.piece) } else { out.append((r.repere, [r.piece])) }
+      }.map { $0.pieces } : []
     let repris = reprises
     habillage.reussi()
     RoomColorSampler.shared.detach()
@@ -1784,6 +1794,13 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         walls: walls, doors: doors, windows: windows, openings: openings,
         couleurs: places,
       )
+      if !scans.isEmpty {
+        sortie["scans"] = scans.map { s in
+          Self.surfacesJSON(
+            walls: s.flatMap { $0.walls }, doors: s.flatMap { $0.doors },
+            windows: s.flatMap { $0.windows }, openings: s.flatMap { $0.openings }, couleurs: places)
+        }
+      }
       sortie["objects"] = Self.objectsJSON(objets, couleurs: places)
       if let floor = RoomColorSampler.shared.floorPayload(places: places) {
         sortie["floor"] = floor

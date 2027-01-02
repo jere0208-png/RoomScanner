@@ -785,3 +785,10 @@ La lumière et la profondeur de la visite, 01/01/2027 (`tour8/lumiere`). Jugé s
 6. Les mêmes sommes sont écrites deux fois, en Swift et dans `rendu-visite.js` : `jourvisite` compare la force du soleil et l'or des lampes, pas le reste.
 7. Essayé et laissé : un relief d'enduit sur les murs, invisible à deux mètres ou sale de près.
 8. Banc : `node tools/rendu3d/banc.js --sortie <dossier> logements cas` montre séjour vitré, murs foncés, murs vifs, salle d'eau sans fenêtre.
+
+Le logement pièce par pièce, après le juge, 02/01/2027 (`tour8/scan-reconnaitre`). Scans simulés seulement ; le détail et le tableau sont dans `scan.md`. Ce qu'il faut savoir avant d'y toucher :
+1. La règle : au moindre doute, la pièce se pose à côté, comme avant. Réunir ne doit jamais coûter une pièce, ni une correction faite à la main (`reunionSure`, `mursRetires`).
+2. La relecture de l'iPhone est écrite deux fois : `RoomScanReperes.swift`, et `tools/epreuves/relecture.ts` pour le banc. Toute retouche de l'une va dans l'autre. Un banc qui la saute juge des réunions que l'app ne fera pas.
+3. `SuiteDuMonde` (Swift pur) se déroule sous Linux ; `GuetDuMonde`, qui lit la caméra, seulement sur l'iPhone. Ses seuils (10 cm, 6°, une seconde sans image) sont supposés : `raccord.origine` au diagnostic dira s'ils sont trop sévères.
+4. Un mur corrigé au mètre avant la pièce suivante : celle-ci se pose à côté. Mieux serait de la réunir en gardant la correction ; pas fait.
+5. Une pièce de cinq mètres carrés réunie peut lire 5 à 8 % de trop : la cloison passe au milieu de ses deux faces.

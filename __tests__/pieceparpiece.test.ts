@@ -247,6 +247,28 @@ describe('jamais pire que posée à côté', () => {
     }
   });
 
+  it('l’iPhone fond la cloison vue deux fois en une : ni la pièce ni l’épaisseur ne se perdent', () => {
+    // La chambre dépasse du séjour : sans son mur à elle, elle reste ouverte.
+    const [sejour, chambre] = [rect(0, 0, 5, 4), rect(5.18, 1, 8.5, 6)];
+    const scans = [scanDe(0, sejour, { baies: [[5, 2, false]] }), scanDe(1, chambre, { baies: [[5.18, 2, false]] })];
+    const l = logement(scans, [sejour, chambre]);
+    const lit = { id: '00000008-0000-4000-8000-000000000008', category: 'bed', width: 1.4, depth: 2, height: 0.5, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 7, 0.25, 4, 1] };
+    const livrer = (surfaces: SurfaceData[]) => {
+      scanner(logement(scans.slice(0, 1), l.pieces));
+      st().finalizeMerge({ modelPath: '', passages: 2, objects: [lit], surfaces, lots: lotsDe(l, 2), scans } as never);
+      return surfaces;
+    };
+    const fondu = scans.flat().filter((s) => s.id !== scans[1][3].id);
+    livrer(fondu);
+    expect(surfaces().map((a) => a.toFixed(1))).toEqual(['16.6', '20.0']);
+    const cloison = st().walls.find((w) => Math.abs(mil(w).x - 5.09) < 0.15 && Math.abs(w.b.x - w.a.x) < 0.1 && mil(w).z < 4)!;
+    expect(epaisseurDe(cloison)).toBeCloseTo(0.18, 2);
+    // Tous ses murs rebaptisés, et une pièce restée ouverte : on repart encore de ses scans.
+    livrer(fondu.map((s, i) => ({ ...s, id: `0000000a-0000-4000-8000-${String(i).padStart(12, '0')}` })));
+    expect(surfaces().map((a) => a.toFixed(1))).toEqual(['16.6', '20.0']);
+    expect(st().objects).toHaveLength(1);
+  });
+
   it('le plafond, le chemin et les noms d’Apple suivent leur pièce', () => {
     const [a, b] = [rect(0, 0, 5, 4), rect(5.1, 0, 8.5, 4)];
     const passages = [scanDe(0, a, { baies: [[5, 2, false]] }), scanDe(1, b, { dz: 0.25, baies: [[5.1, 2, false]] })];

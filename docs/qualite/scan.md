@@ -535,6 +535,7 @@ Puis chaque scan est remis d'un bloc sur les précédents (`geometry/passagesRec
 - **L'origine est guettée** image par image (`SuiteDuMonde`, `GuetDuMonde`), depuis l'instant d'avant RoomPlan jusqu'à « Terminer ». Un saut de plus de 10 cm (25 après cinq secondes), un tour de plus de 6° d'une image à l'autre, une seconde sans image, ARKit reparti de zéro : ce scan a son monde à lui, et l'on ne demande même pas à Apple de le réunir.
 - **L'étage** (`Reperes.autreEtage`) : deux sols à plus de 1,90 m, ou à plus de 1,20 m l'un au-dessus de l'autre. Les marches et le demi-niveau voisin restent réunis.
 - **Une pièce perdue** (`geometry/reunionSure.ts`) : chaque pièce fermée d'un scan doit se retrouver au plan ; sinon on referme le coin, puis on se passe de la remise en place, puis à côté.
+- **L'iPhone réunit lui-même, et un mur disparaît** (fondu dans celui d'en face) : on repart des scans tels qu'ils ont vu (`scans`), car la cloison y perdait son épaisseur, et la petite pièce restait parfois ouverte. Ce qu'Apple fait vraiment de ces murs se lira sur l'iPhone.
 - **Corrigé à la main** : un mur déplacé ou retiré, une pièce dessinée qui disparaîtrait. Le passage suivant les défaisait.
 - **Même origine**, la relecture ne dit « biais » qu'à partir de 6° : en deçà c'est la dérive d'ARKit, et le plan la reprend.
 
@@ -554,17 +555,19 @@ Puis chaque scan est remis d'un bloc sur les précédents (`geometry/passagesRec
 | Interrompu, puis repris | ce scan a son monde à lui : pièce à côté | lecture ; iPhone à faire |
 | Apple refuse, même origine | livrés ensemble, le plan réunit | lecture ; iPhone à faire |
 
-**Mesuré** sur des scans simulés (bruit 1 cm ; cinq logements : côte à côte, couloir, coin, carré de quatre, ancien de travers), tirage neuf (graine 730000, 300 logements par case). Juste = toutes les pièces, surfaces à 5 %, une cloison par mur partagé, chaque porte une fois. Les deux colonnes ont la MÊME origine ; l'épaisseur est l'erreur de neuf cloisons sur dix.
+**Mesuré** sur des scans simulés (bruit 1 cm ; cinq logements : côte à côte, couloir, coin, carré de quatre, ancien de travers), tirage neuf (graine 1910000, 300 logements par case), **avec la relecture de l'iPhone** (`tools/epreuves/relecture.ts`), que le premier tableau sautait : une pièce refusée se pose à côté, et ce logement ne compte pas comme juste. Juste = toutes les pièces, surfaces à 5 %, une cloison par mur partagé, chaque porte une fois. L'épaisseur est l'erreur de neuf cloisons sur dix.
 
-| Dérive d'un scan à l'autre (écart type) | Sans remise en place | Avec |
-|---|---|---|
-| aucune | 300, 10 mm | 300, 12 mm |
-| 1,5 cm, 0,3° | 300, 26 mm | 300, 16 mm |
-| 3 cm, 0,8° | 291, 58 mm | 300, 16 mm |
-| 6 cm, 1,5° | 244, 103 mm | 299, 16 mm |
-| 10 cm, 3° | 154, 160 mm | 263, 25 mm |
+| Dérive d'un scan à l'autre (écart type) | Sans remise en place | Avec | Posés à côté | Réunis et faux |
+|---|---|---|---|---|
+| aucune | 300, 10 mm | 300, 11 mm | 0 | 0 |
+| 1,5 cm, 0,3° | 299, 28 mm | 300, 14 mm | 0 | 0 |
+| 3 cm, 0,8° | 287, 59 mm | 299, 14 mm | 0 | 1 |
+| 6 cm, 1,5° | 243, 99 mm | 299, 16 mm | 2 | 0 |
+| 10 cm, 3° | 151, 119 mm | 221, 67 mm | 80 | 4 |
 
-Ce tableau suppose que la personne montre un coin de la pièce d'avant en entrant, ce que la reconnaissance d'ARKit demande de toute façon. Sans cela (le mur d'avant revu une fois sur deux), les pièces tiennent encore, l'épaisseur beaucoup moins : à 3 cm et 0,8°, 298 → 299 justes et 62 → 55 mm ; à 6 cm et 1,5°, 268 → 291 et 100 → 92 mm ; à 10 cm et 3°, 178 → 249 et 156 → 151 mm. **Limite** : sans un mur revu, rien ne sépare la dérive de l'épaisseur ; elle reste à mesurer. Et sans aucune dérive, la remise en place coûte 1 à 2 mm.
+La relecture d'hier (trois degrés et demi) posait à côté 33 logements à 6 cm et 1,5° (267 justes), et 148 à 10 cm et 3° (166 justes).
+
+Ce tableau suppose que la personne montre un coin de la pièce d'avant en entrant, ce que la reconnaissance d'ARKit demande de toute façon. Sans cela (le mur d'avant revu une fois sur deux), les pièces tiennent encore, l'épaisseur beaucoup moins : à 3 cm et 0,8°, 293 → 300 justes et 56 → 52 mm ; à 6 cm et 1,5°, 276 → 293 et 97 → 82 mm ; à 10 cm et 3°, 185 → 216 et 143 → 132 mm. **Limite** : sans un mur revu, rien ne sépare la dérive de l'épaisseur ; elle reste à mesurer.
 À refaire : `PIECES=60 GRAINE=… nice npx jest --maxWorkers=1 pieceparpiece -t "grand tableau"`.
 
 ## L’essai unique sur l’iPhone du patron : ce que son diagnostic doit dire

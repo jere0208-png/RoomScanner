@@ -130,9 +130,16 @@ export function dernierScan(r: ScanResult): ScanResult {
   const lots = r.lots ?? [];
   if (lots.length < 2) return r;
   const sien = new Set(lots[lots.length - 1]);
-  const garder = <T extends { id: string }>(l: T[] | undefined) => l?.filter((x) => sien.has(x.id));
+  const tous = new Set(lots.flat());
+  const surfaces = r.scans?.[lots.length - 1] ?? (r.surfaces ?? []).filter((x) => sien.has(x.id));
+  // L'iPhone a rebaptisé ses murs : mieux vaut tout poser que rien.
+  if (!surfaces.some((s) => s.type === 'wall')) return r;
+  const tour = contours(soudes(surfaces.map((s) => toSegment(s))));
+  // Rebaptisé lui aussi, le meuble se reconnaît à sa place.
+  const dedans = (x: { transform?: number[] }) => !!x.transform && tour.some((c) => pointInPolygon({ x: x.transform![12], z: x.transform![14] }, c));
+  const garder = <T extends { id: string; transform?: number[] }>(l: T[] | undefined) => l?.filter((x) => sien.has(x.id) || (!tous.has(x.id) && dedans(x)));
   return {
-    ...r, passages: 1, lots: undefined, surfaces: garder(r.surfaces) ?? [], objects: garder(r.objects) ?? [],
+    ...r, passages: 1, lots: undefined, scans: undefined, surfaces, objects: garder(r.objects) ?? [],
     ...(r.sols ? { sols: garder(r.sols) } : {}),
   } as ScanResult;
 }
@@ -141,9 +148,20 @@ export function dernierScan(r: ScanResult): ScanResult {
 export function reunionSure(livre: ScanResult): Reunion {
   const tel: Reunion = { r: livre, aCote: false, coins: telsQuels };
   if ((livre.lots?.length ?? 0) < 2 || livre.rooms?.length || (livre.surfaces ?? []).some((s) => !s.transform)) return tel;
-  const essais = [passagesRecales(livre), livre].filter((r, i, l) => i === 0 || r !== l[0]);
+  /*
+    RÉUNIS PAR L'IPHONE, UN MUR A DISPARU : la cloison vue des deux côtés n'en
+    fait plus qu'une. Son épaisseur est perdue, la petite pièce la prend, ou
+    reste ouverte. On repart de ses scans tels qu'il les a vus. Sauf s'il a
+    rebaptisé ses murs : photos et reliefs portent les nouveaux noms.
+  */
+  const vus = livre.scans?.length === livre.lots?.length ? livre.scans : undefined;
+  const bruts = vus ? { ...livre, scans: undefined, surfaces: vus.flat() } : livre;
+  const noms = new Set(livre.lots!.flat());
+  const siens = (livre.surfaces ?? []).filter((s) => s.type === 'wall');
+  const connus = siens.filter((s) => noms.has(s.id)).length >= 0.9 * siens.length;
+  const essais = (connus ? [bruts, livre] : [livre, bruts]).flatMap((x) => [passagesRecales(x), x]).filter((r, i, l) => l.indexOf(r) === i);
   for (const r of essais) {
-    const scans = scansDe(r);
+    const scans = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
     const vues = scans.flatMap((s) => contours(soudes(s)));
     const fondu = soudes(murs(r));
     if (perdues(vues, contours(fondu)) === 0) return { ...tel, r };
