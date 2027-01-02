@@ -14,7 +14,7 @@
  * un appareil déjà posé, milieu du mur — et le repère s'affiche pendant
  * qu'on y est accroché.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PanResponder,
   ScrollView,
@@ -50,6 +50,7 @@ import {
   roomOf,
   roomParts,
   segLength,
+  niveauDe,
   wallQuadsOf,
   wallRuns,
   solDesMurs,
@@ -112,7 +113,8 @@ import {
   type Fixture,
 } from '../geometry/electrical';
 import { RoomScan } from 'react-native-room-scan';
-import { useScanStore } from '../store/scanStore';
+import { useScanStore, type ScanState } from '../store/scanStore';
+import { dUnSeulTenant, memeMur, murEntier, pieceEnFace, type MurEntier } from '../geometry/murEntier';
 import { useModeElec } from '../store/usage';
 import { haptic } from '../ui/haptic';
 import { annoncerAccesPhotos, cheminVivant, prendreUnePhoto } from '../ui/photos';
@@ -224,6 +226,10 @@ import { LuminaireDuPlan } from './LuminaireSheet';
 
 interface Props {
   wallId: string;
+  /** La pièce d'où on le regarde : le mur va d'un angle de celle-ci à l'autre (voir `murEntier`). */
+  vuDe?: string | null;
+  /** « Une partie » demandée exprès : ce trait-là, et lui seul. */
+  partie?: boolean;
   /**
    * L'abscisse du RETOUR choisi sur le plan, sur la face, en mètres.
    *
@@ -255,7 +261,9 @@ interface Props {
 }
 
 export function WallElevation({
-  wallId,
+  wallId: wallDemande,
+  vuDe,
+  partie,
   focusX,
   selectedId,
   onSelect,
@@ -264,7 +272,7 @@ export function WallElevation({
   onDemander,
   onChangerDeMur,
 }: Props) {
-  const walls = useScanStore(s => s.walls);
+  const mursRanges = useScanStore(s => s.walls);
   /* Le tableau relevé : celui qui se dessine au mur, organe pour organe. */
   /*
     LE TABLEAU DE RÉFÉRENCE — le même que le rendu réaliste et la feuille
@@ -273,23 +281,62 @@ export function WallElevation({
   const reference = useTableauDeReference();
   const rail = useMemo(() => railDuReleve(reference.tableau) ?? RAIL_VIDE, [reference.tableau]);
   const openings = useScanStore(s => s.openings);
-  const rooms = useScanStore(s => s.rooms);
-  const fixtures = useScanStore(s => s.fixtures);
+  const piecesRangees = useScanStore(s => s.rooms);
+  const appareilsRanges = useScanStore(s => s.fixtures);
   const ceiling = useScanStore(s => s.ceiling);
-  const moveFixture = useScanStore(s => s.moveFixture);
-  const addFixture = useScanStore(s => s.addFixture);
-  const flipFixture = useScanStore(s => s.flipFixture);
-  const deplacerVersLeMur = useScanStore(s => s.deplacerVersLeMur);
   const setFixtureUsage = useScanStore(s => s.setFixtureUsage);
-  const basculerPontage = useScanStore(s => s.basculerPontage);
-  const removeFixture = useScanStore(s => s.removeFixture);
-  const repeterFixture = useScanStore(s => s.repeterFixture);
-  const placeAssembly = useScanStore(s => s.placeAssembly);
-  const splitFixture = useScanStore(s => s.splitFixture);
   const pendingJoin = useScanStore(s => s.pendingJoin);
   const objects = useScanStore(s => s.objects);
-  const addPhoto = useScanStore(s => s.addPhoto);
-  const photos = useScanStore(s => s.photos);
+  const photosRangees = useScanStore(s => s.photos);
+  /*
+    LE MUR DE FACE EST ENTIER — demande du patron (02/01/2027) : une pièce
+    accolée derrière n'en montrait qu'un bout. On lit le plan où il ne fait qu'un
+    trait, et ce qu'on y pose retourne sur le bon morceau (`surLeMur`).
+  */
+  const parts = useMemo(() => {
+    const n = niveauDe(mursRanges.find(w => w.id === wallDemande));
+    return roomParts(mursRanges.filter(w => niveauDe(w) === n), piecesRangees);
+  }, [mursRanges, piecesRangees, wallDemande]);
+  const entier = useMemo(() => {
+    if (partie) return null;
+    const ici = murEntier(mursRanges, parts, wallDemande, vuDe);
+    // L'appareil tenu dit de quel côté on est : retourné, c'est le mur de l'autre pièce qu'on voit.
+    const f = appareilsRanges.find(x => x.id === selectedId);
+    const w = f && mursRanges.find(x => x.id === f.wallId);
+    const sien = f && w ? murEntier(mursRanges, parts, w.id, pieceEnFace(w, f.side, parts)?.roomId) : null;
+    return f && sien && (sien.ids.includes(wallDemande) || ici?.ids.includes(f.wallId)) ? sien : ici;
+  }, [mursRanges, parts, wallDemande, vuDe, partie, appareilsRanges, selectedId]);
+  const wallId = entier?.mur.id ?? wallDemande;
+  const { walls, rooms, fixtures, photos } = useMemo(() => {
+    const plan = { walls: mursRanges, rooms: piecesRangees, fixtures: appareilsRanges, photos: photosRangees };
+    return entier ? dUnSeulTenant(plan, entier) : plan;
+  }, [mursRanges, piecesRangees, appareilsRanges, photosRangees, entier]);
+  /** Un geste sur ce mur, tel qu'on le voit. */
+  const surLui = useCallback(
+    <T,>(geste: (st: ScanState) => T): T => {
+      const st = useScanStore.getState();
+      return entier ? st.surLeMur(wallId, entier.piece, geste) : geste(st);
+    },
+    [entier, wallId],
+  );
+  const { moveFixture, addFixture, flipFixture, repeterFixture, splitFixture, basculerPontage, placeAssembly, removeFixture, addPhoto } = useMemo(() => {
+    const sien =
+      <A extends unknown[], R>(quoi: (st: ScanState) => (...a: A) => R) =>
+      (...a: A): R =>
+        surLui(st => quoi(st)(...a));
+    return {
+      moveFixture: sien(st => st.moveFixture),
+      addFixture: sien(st => st.addFixture),
+      flipFixture: sien(st => st.flipFixture),
+      repeterFixture: sien(st => st.repeterFixture),
+      splitFixture: sien(st => st.splitFixture),
+      basculerPontage: sien(st => st.basculerPontage),
+      placeAssembly: sien(st => st.placeAssembly),
+      removeFixture: sien(st => st.removeFixture),
+      addPhoto: sien(st => st.addPhoto),
+    };
+  }, [surLui]);
+
   const setPhotoCalage = useScanStore(s => s.setPhotoCalage);
   const north = useScanStore(s => s.north);
   const clearPendingJoin = useScanStore(s => s.clearPendingJoin);
@@ -391,7 +438,7 @@ export function WallElevation({
   // La face qu'on regarde est celle de l'appareil sélectionné : le retourner
   // fait donc passer la vue de l'autre côté, ce qui est exactement le geste
   // attendu quand on met une prise dos à dos.
-  const side = selected?.side ?? (wall ? interiorSide(wall, walls, rooms) : 1);
+  const side = selected?.side ?? (entier?.piece && (vuDe || entier.ids.length > 1) ? entier.cote : wall ? interiorSide(wall, walls, rooms) : 1);
   const face = useMemo(
     () => (wall ? wallFace(wall, wallQuadsOf(walls).get(wall.id), side) : null),
     [wall, walls, side],
@@ -1072,9 +1119,17 @@ export function WallElevation({
     const piece = pieceDuCote(wall, selected.side, walls, rooms) ?? roomOf(wall);
     const contour = rooms.find(r => r.id === piece)?.wallIds;
     const centre = roomParts(walls, rooms).find(p => p.roomId === piece)?.labelAt;
+    const vus: MurEntier[] = [];
     return walls
-      .filter(w => w.id !== wall.id && w.type === 'wall' && segLength(w) > 0.3)
+      .filter(w => w.id !== wall.id && w.type === 'wall')
       .filter(w => (contour ? contour.includes(w.id) : roomOf(w) === piece))
+      .flatMap(w => {
+        // Un mur s'y lit une fois, d'un angle à l'autre.
+        const e = murEntier(mursRanges, parts, w.id, piece);
+        if (!e || vus.some(v => memeMur(v, e))) return [];
+        vus.push(e);
+        return segLength(e.mur) > 0.3 ? [e.mur] : [];
+      })
       .map(w => {
         const nom = centre ? wallLabel(w, centre, north) : null;
         const lg = `${segLength(w).toFixed(2).replace('.', ',')} m`;
@@ -2899,7 +2954,7 @@ export function WallElevation({
                           actions: autresMurs.map(m => ({
                             label: m.label,
                             onPress: () => {
-                              if (deplacerVersLeMur(selected.id, m.id)) {
+                              if (useScanStore.getState().surLeMur(m.id, pieceVue, st => st.deplacerVersLeMur(selected.id, m.id))) {
                                 haptic('leger');
                                 onChangerDeMur?.(m.id);
                               }

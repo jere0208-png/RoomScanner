@@ -10,7 +10,8 @@ import { PanResponder, View, type GestureResponderEvent } from 'react-native';
 import { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import type { Fixture } from '../geometry/electrical';
 import type { DessinDeLampe } from '../geometry/lampes';
-import type { WallSeg } from '../geometry/floorplan';
+import { niveauDe, roomParts, type WallSeg } from '../geometry/floorplan';
+import { dUnSeulTenant, murEntier, pieceEnFace } from '../geometry/murEntier';
 import { useScanStore } from '../store/scanStore';
 import type { Palette } from '../theme';
 import type { CadrageEcran } from '../ui/feuilleDuPlan';
@@ -113,7 +114,8 @@ export function PoigneeDApplique({ f, wall, center, rayon, mapping }: {
 }) {
   const vif = useRef({ f, wall, mapping });
   vif.current = { f, wall, mapping };
-  const depart = useRef(0);
+  // Le mur entier de sa pièce : une pièce accolée derrière l'arrêtait au milieu.
+  const depart = useRef<{ mur: WallSeg; piece: string | null; along: number } | null>(null);
   const seuil = useRef(creerPrise()).current;
   const pan = useMemo(
     () =>
@@ -124,16 +126,25 @@ export function PoigneeDApplique({ f, wall, center, rayon, mapping }: {
         onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: () => {
           seuil.reprendre();
-          depart.current = vif.current.f.along;
+          const { f: a, wall: w } = vif.current;
+          const st = useScanStore.getState();
+          const murs = st.walls.filter((x) => niveauDe(x) === niveauDe(w));
+          const parts = roomParts(murs, st.rooms);
+          const e = murEntier(murs, parts, w.id, pieceEnFace(w, a.side, parts)?.roomId);
+          depart.current = e
+            ? { mur: e.mur, piece: e.piece, along: dUnSeulTenant({ walls: [], fixtures: [a] }, e).fixtures[0].along }
+            : { mur: w, piece: null, along: a.along };
           haptic('accroche');
         },
         onPanResponderMove: (_e, g) => {
           if (!seuil.franchi(g.dx, g.dy)) return;
-          const { f: a, wall: w, mapping: m } = vif.current;
+          const { f: a, mapping: m } = vif.current;
+          if (!depart.current) return;
+          const { mur: w, piece, along } = depart.current;
           const d = m.deltaToMeters(g.dx, g.dy);
           const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1;
           const pas = (d.x * (w.b.x - w.a.x) + d.z * (w.b.z - w.a.z)) / L;
-          useScanStore.getState().moveFixture(a.id, depart.current + pas, a.height);
+          useScanStore.getState().surLeMur(w.id, piece, (st) => st.moveFixture(a.id, along + pas, a.height));
         },
         onPanResponderRelease: () => releaseHaptic('accroche'),
         onPanResponderTerminate: () => releaseHaptic('accroche'),

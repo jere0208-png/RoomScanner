@@ -278,6 +278,8 @@ export const balconQuiCede = (nom: string): string => `${nom} rétréci : pas la
 /** Le mur a bien la longueur tapée, mais une cloison y arrive avant son bout : sa cote à lui s'arrête là. */
 export const murEnDeux = (longueur: number): string =>
   `${longueur.toFixed(2).replace('.', ',')}\u00A0m en tout : une cloison coupe ce mur en deux.`;
+/** Bougé jusque-là, il ouvrirait une pièce ou écraserait un mur. */
+export const MUR_RESTE = 'Mur laissé où il était : là-bas, une pièce voisine s’ouvrirait.';
 /**
  * La longueur tapée n'a pas pu pousser la pièce d'au-delà (coincée, en biais) : c'est
  * elle qui cède. « Impossible de la pousser » se lisait comme un refus, la mesure prise.
