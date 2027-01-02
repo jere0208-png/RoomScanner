@@ -910,8 +910,8 @@ export const baieSous = (p: Pose, reperes: Repere[]): Repere | null =>
   ) ?? null;
 
 /**
- * UNE PORTE AJOUTÉE LÀ OÙ UN OBJET EST ACCROCHÉ — il ne s'efface pas : c'est à
- * celui qui dessine de choisir. On dit lequel, et quoi.
+ * UNE PORTE AJOUTÉE LÀ OÙ UN OBJET EST ACCROCHÉ — il ne s'efface pas : il glisse
+ * à côté (voir `aCoteDeLaBaie`), et on le dit.
  */
 export function accrochesSurUneBaie<O extends MeubleVu>(walls: WallSeg[], openings: WallSeg[], objets: O[], solY = 0): { objet: O; baie: Repere }[] {
   return objets.flatMap((objet) => {
@@ -920,6 +920,19 @@ export function accrochesSurUneBaie<O extends MeubleVu>(walls: WallSeg[], openin
     const baie = face && baieSous(poseSurLeMur(face, objet, solY), reperesDuMur(face, walls, openings, [], () => '', solY));
     return baie ? [{ objet, baie }] : [];
   });
+}
+
+/** L'objet décalé à la place libre la plus proche, sur le même mur. Null : ce mur n'en a plus. */
+export function aCoteDeLaBaie(walls: WallSeg[], openings: WallSeg[], objets: ObjectData[], o: ObjectData, solY = 0): ObjectData | null {
+  const m = murDeLObjet(walls, o);
+  const face = m && faceDePose(walls, m.mur, m.vers);
+  if (!face) return null;
+  const p = poseSurLeMur(face, o, solY);
+  const obstacles = obstaclesPour(cacheSonMur(reperesDuMur(face, walls, openings, objets, () => '', solY)), p.d, o.id);
+  // À sa hauteur d'abord : un tableau ne monte pas au plafond pour une porte.
+  const ailleurs = [...obstacles.flatMap((r) => [r.x0 - p.w / 2, r.x1 + p.w / 2])].map((x) => ({ ...p, x })).filter((q) => tientLa(face, q, obstacles));
+  const la = ailleurs.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+  return la ? objetSurLaFace(o, face, la, solY) : null;
 }
 
 // ------------------------------------------------------------- le double

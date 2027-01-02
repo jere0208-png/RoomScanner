@@ -50,6 +50,7 @@ import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui
 import { DecorSheet, TOUCHEZ_UN_MUR } from '../components/DecorSheet';
 import { vaDevantLaFenetre } from '../components/mur/articles';
 import { accrochesSurUneBaie } from '../geometry/poserAuMur';
+import { partageSaPlaque } from '../geometry/sansSuperposer';
 import { PoserAuMur } from '../components/mur/PoserAuMur';
 import { peutPoserAuMur, useMurEn3D, type MurTouche } from '../components/mur/useMurEn3D';
 import { EclairageSheet } from '../components/EclairageSheet';
@@ -2030,6 +2031,20 @@ export function ResultScreen() {
       ],
     };
   };
+  /** L'interrupteur le plus proche, dans la même pièce : touché une prise à côté, c'est lui qu'on cherchait. */
+  const commandeACote = (f: Fixture | undefined): Fixture | null => {
+    const piece = f && placement.get(f.id);
+    if (!f || !piece) return null;
+    const ou = (x: Fixture) => {
+      const w = walls.find((m) => m.id === x.wallId);
+      const k = w ? x.along / Math.max(1e-6, Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z)) : 0;
+      return w ? { x: w.a.x + (w.b.x - w.a.x) * k, z: w.a.z + (w.b.z - w.a.z) * k } : { x: 1e9, z: 1e9 };
+    };
+    const loin = (x: Fixture) => Math.hypot(ou(x).x - ou(f).x, ou(x).z - ou(f).z);
+    return fixtures.filter((x) => x.id !== f.id && COMMANDES_MURALES.includes(x.kind) && placement.get(x.id) === piece).sort((a, b) => loin(a) - loin(b))[0] ?? null;
+  };
+  const direLaCommandePrise = (x: Fixture) =>
+    astuce(`Une prise n’allume rien. Relié à côté\u00a0: ${FIXTURES[x.kind].label}.`, { icone: 'elec', famille: 'historique', action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
   /*
     LE MUR QU'ON S'APPRÊTE À PERCER.
 
@@ -2038,6 +2053,7 @@ export function ResultScreen() {
     qui la rend visible est déjà retombé à `null` quand le choix arrive. Le
     mur voyage donc dans une référence, qui, elle, ne se vide pas en route.
   */
+  const derriereUnMeuble = useRef(false);
   const murAPercer = useRef<{ id: string; ici?: [number, number] } | null>(null);
   const [choixOuverture, setChoixOuverture] = useState(false);
   /*
@@ -2152,6 +2168,12 @@ export function ResultScreen() {
     const sous = accrochesSurUneBaie(walls.filter((w) => niveauDe(w) === niveauDe(neuves[0])), neuves, objects.filter((o) => duNiveau.has(o.roomId ?? '') && !vaDevantLaFenetre(o.modele)), solDesMurs(walls));
     if (sous.length === 0) return;
     const nom = nomDuMeuble(sous[0].objet);
+    // Il glisse à côté, dans le geste de la porte : un seul « Annuler » rend les deux.
+    if (useScanStore.getState().ecarterDesBaies(sous.map((s) => s.objet.id))) {
+      const faire = () => useScanStore.getState().undo();
+      astuce(`${nom} décalé${sous[0].baie.genre === 'fenetre' ? ' de la fenêtre' : ' de la porte'}.`, { icone: 'meubles', famille: 'devantUneBaie', action: { label: 'Annuler', faire } });
+      return;
+    }
     astuce(`${nom} : ${sous[0].baie.genre === 'fenetre' ? 'devant la fenêtre' : 'devant la porte'}. À déplacer.`, { icone: 'meubles', famille: 'devantUneBaie' });
   }, [openings, walls, objects, rooms]);
   /*
@@ -6259,7 +6281,7 @@ export function ResultScreen() {
       alerte('Pas de place à côté', 'Glissez l’une des deux pièces un peu plus loin : elle se colle toute seule à sa voisine.');
       return;
     }
-    const res = corrigerConstat(fix, issue.roomId, {
+    const plan: Parameters<typeof corrigerConstat>[2] = {
       rooms: roomInputs.map((r) => {
         const part = parts.find((p) => p.roomId === r.id);
         return { ...r, interieur: part?.labelAt ?? { x: 0, z: 0 } };
@@ -6270,7 +6292,13 @@ export function ResultScreen() {
       fixtures,
       ceiling,
       id: numeroNeuf,
-    });
+    };
+    let res = corrigerConstat(fix, issue.roomId, plan);
+    // Les murs sont pris : derrière un canapé, un lit, une table, ce que fait un électricien.
+    if (!res && fix.type === 'poser' && partageSaPlaque(fix.kind) && !COMMANDES_MURALES.includes(fix.kind)) {
+      res = corrigerConstat(fix, issue.roomId, { ...plan, objects: objects.filter((o) => !/^(sofa|bed|table|chair)$/i.test(o.category)) });
+      derriereUnMeuble.current = !!res;
+    }
     if (!res) {
       alerte(
         'Aucune place libre',
@@ -6288,8 +6316,10 @@ export function ResultScreen() {
 
   const corrigerEtDire = (issue: Constat) => {
     const avant = useScanStore.getState().pointsDeReprise();
+    derriereUnMeuble.current = false;
     corriger(issue);
-    if (useScanStore.getState().retouchesDepuis(avant) > 0) setRepare(direLaReparation(issue.fix));
+    if (useScanStore.getState().retouchesDepuis(avant) === 0) return;
+    setRepare(direLaReparation(issue.fix).replace(/\.$/, derriereUnMeuble.current ? ', derrière un meuble.' : '.'));
   };
 
   /** « Pièce fermée · Annuler » ; son mur neuf reste choisi, sa longueur à portée de doigt. */
@@ -7596,10 +7626,15 @@ export function ResultScreen() {
                 donc aucun risque qu'ils se comportent différemment.
               */
               if (pendingLienMur) {
-                if (lierElements(pendingLienMur, id)) {
+                // On tient une prise, on en touche une autre : l'interrupteur de la pièce.
+                const tenu = fixtures.find((x) => x.id === pendingLienMur);
+                const sienne = tenu && !COMMANDES_MURALES.includes(tenu.kind) ? commandeACote(fixtures.find((x) => x.id === id)) : null;
+                const direct = lierElements(pendingLienMur, id);
+                if (direct || (sienne && lierElements(pendingLienMur, sienne.id))) {
                   haptic('succes');
                   setPendingLienMur(null);
                   apresUnLien();
+                  if (!direct && sienne) direLaCommandePrise(sienne);
                 } else {
                   haptic('alerte');
                   setMenu(refusDeLien(() => setPendingLienMur(null)));
@@ -7609,14 +7644,16 @@ export function ResultScreen() {
               // Une liaison est en cours : cet appareil devient la commande.
               if (pendingLink) {
                 const f = fixtures.find((x) => x.id === id);
-                if (f && COMMANDES_MURALES.includes(f.kind)) {
+                const commande = f && COMMANDES_MURALES.includes(f.kind) ? f : commandeACote(f);
+                if (commande) {
                   // Toute la ligne d'un coup, ou le point seul : même geste.
                   for (const pid of pendingLink) {
-                    toggleCeilingCommand(pid, id);
+                    toggleCeilingCommand(pid, commande.id);
                   }
                   haptic('succes');
                   setPendingLink(null);
                   apresUnLien();
+                  if (commande !== f) direLaCommandePrise(commande);
                 } else {
                   // Une prise n'allume rien : on le dit, plutôt que de
                   // tracer un lien qui n'existe pas dans la réalité.

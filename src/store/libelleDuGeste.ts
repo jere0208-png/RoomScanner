@@ -358,6 +358,11 @@ export function direLaTaille(dit: string): void {
   astuce(phraseDeLaTaille(dit), { icone: 'meubles', famille: 'historique' });
 }
 
+/** Plus de place dans sa pièce : la copie est allée à côté. */
+export function direLaCopieAilleurs(piece: string): void {
+  astuce(`Plus de place ici, copié à côté${piece ? `\u00a0: ${piece}` : ''}.`, { icone: 'dupliquer', famille: 'historique' });
+}
+
 /** Lâché sur une étagère qui n'a pas sa place, il n'a pas bougé : on dit pourquoi. */
 export function direQueCestPlein(o: ObjectData, plein: ObjectData): void {
   const nom = (x: ObjectData) => (x.nom ? `« ${x.nom} »` : nomDuMeuble(x));

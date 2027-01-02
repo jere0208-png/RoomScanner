@@ -242,12 +242,7 @@ import {
   type AxeDeRepartition,
   type ModeDAlignement,
 } from '../geometry/alignement';
-import {
-  SUR_MESURE,
-  catalogTransform,
-  seFixeAuMur,
-  type CatalogItem,
-} from '../geometry/catalogue';
+import { SUR_MESURE, catalogTransform, seFixeAuMur, type CatalogItem, catalogItem, familleDeLaPiece, familleDuMeuble } from '../geometry/catalogue';
 import { appliquerLeReglage, aUneCredence, bornesDeLargeur, laTeinteCouvre, sansLesChoix, teteQuiReste } from '../geometry/reglagesDuMeuble';
 import { avecPrecision, precision } from '../geometry/precisions';
 import { A_DIRE, aHabiller, aLaTailleDuBain, autourDuLit, bainDe, bainQuiAttend, compagnonsAvec, copierLesCompagnons, credenceQuiManque, emmenerLesCompagnons, enFace, MAL_MIS, poserSurSonBain, saCredence, sesCompagnons, sonBain, suitUnBain, suivreSonBain, tenirASonBain, type LieuDuBain } from '../geometry/compagnons';
@@ -274,8 +269,8 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direLaTaille, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
-import { murDeLObjet } from '../geometry/poserAuMur';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direLaTaille, direLaCopieAilleurs, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
+import { aCoteDeLaBaie, murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
@@ -5856,6 +5851,8 @@ export interface ScanState {
    * chevets. Rend l'identifiant de la copie, posée à côté de l'original.
    */
   dupliquerMeuble: (id: string, vu?: (o: ObjectData) => boolean) => string | null;
+  /** Une porte vient d'être posée où ils sont accrochés : ils glissent à côté, dans le même geste. Faux : pas de place pour tous. */
+  ecarterDesBaies: (ids: string[]) => boolean;
   /**
    * Copie les meubles choisis, ensemble si la pièce a la place, avec ce qu'ils portent et
    * leurs chaises ; un objet posé sur un meuble qu'on n'a pas choisi va, lui, comme seul.
@@ -7218,6 +7215,35 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     } finally {
       suiteDuGeste = avant;
     }
+  };
+
+  /**
+   * PLUS DE PLACE DANS SA PIÈCE : la plus proche où il tient à sa taille, habillé
+   * pareil. Un meuble relevé, sans modèle, n'est pas au catalogue : il ne part pas.
+   */
+  const copierAilleurs = (id: string): string | null => {
+    const st = get();
+    const o = st.objects.find((x) => x.id === id);
+    const i = o && catalogItem(o.modele ?? '');
+    if (!o || !i || essaiABlanc || seraPosee(st, o)) return null;
+    const ici = { x: o.transform[12], z: o.transform[14] };
+    const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === o.roomId)) ?? st.niveauCourant);
+    const loin = (p: RoomPart) => Math.hypot(p.labelAt.x - ici.x, p.labelAt.z - ici.z);
+    const article = { ...i, w: o.width, d: o.depth, h: o.height };
+    for (const part of roomParts(jeu.walls, jeu.rooms).filter((p) => p.surface && p.roomId !== roomOf(o) && !pointInPolygon(ici, p.surface.pts)).sort((a, b) => loin(a) - loin(b))) {
+      const nom = st.rooms.find((r) => r.id === part.roomId)?.name ?? '';
+      // Un lit ne part pas dans la salle d'eau, ni un lavabo au séjour.
+      const [f, g] = [familleDuMeuble(o), familleDeLaPiece(nom)];
+      if (f !== g && /eau|Balcon|Cuisine/.test(`${f} ${g}`)) continue;
+      const essai = simuler((s) => void s.addObject(article, part.labelAt.x, part.labelAt.z, true))?.objects.find((x) => !st.objects.some((q) => q.id === x.id));
+      if (!essai || essai.modele !== o.modele || Math.abs(essai.width - o.width) > 0.005 || roomOf(essai) !== part.roomId) continue;
+      const neuf = get().addObject(article, part.labelAt.x, part.labelAt.z, true);
+      if (!neuf) continue;
+      set({ objects: get().objects.map((x) => (x.id === neuf ? { ...o, id: neuf, transform: x.transform, roomId: x.roomId } : x)), dirty: true });
+      direLaCopieAilleurs(nom);
+      return neuf;
+    }
+    return null;
   };
 
   /** LA COPIE D'UN MEUBLE, et ce qu'il porte. Null : la pièce n'a pas de place pour elle. */
@@ -16931,7 +16957,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     placeRendue: null,
     oublierPlaceRendue: () => set({ placeRendue: null }),
 
-    dupliquerMeuble: sansTraceSiRien<Parameters<ScanState['dupliquerMeuble']>, string | null>((id, vu) => copieQuiLeDit(() => copierUnMeuble(id, vu))),
+    dupliquerMeuble: sansTraceSiRien<Parameters<ScanState['dupliquerMeuble']>, string | null>((id, vu) => copieQuiLeDit(() => copierUnMeuble(id, vu)) ?? copierAilleurs(id)),
+
+    ecarterDesBaies: (ids) => {
+      const st = get();
+      let objets = st.objects;
+      for (const id of ids) {
+        const o = objets.find((x) => x.id === id);
+        const etage = (x: { niveau?: number }) => niveauDe(x) === niveauDe(st.rooms.find((r) => r.id === o?.roomId));
+        const la = o && !estVerrouille(o) && aCoteDeLaBaie(st.walls.filter(etage), st.openings.filter(etage), duMemeEtage({ ...st, objects: objets }, o), o, solSous(st, o));
+        if (!la) return false;
+        objets = objets.map((x) => (x.id === id ? la : x));
+      }
+      set({ objects: objets, dirty: true });
+      return true;
+    },
 
     dupliquerMeubles: sansTraceSiRien<Parameters<ScanState['dupliquerMeubles']>, string[]>((ids, vu = () => true) => copieQuiLeDit(() => {
       const st = get();
