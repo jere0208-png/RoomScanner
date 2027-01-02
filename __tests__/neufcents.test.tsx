@@ -48,6 +48,16 @@ it('« Ajouter une pièce » : 900 par 9m50, un seul appui', () => {
 it('chaque champ lit sa cote avec les bornes qui la vérifient : sans elles, « 900 » ferait un mur de 900 m', () => {
   const s = fs.readFileSync(path.join(__dirname, '../src/screens/ResultScreen.tsx'), 'utf8');
   const verifies = [...s.matchAll(/verifierMetres\('[^']+', ([^\n]*?)\),\n([\s\S]{0,260})/g)];
-  expect(verifies.length).toBeGreaterThan(7);
+  expect(verifies.length).toBeGreaterThan(6);
   for (const [, bornes, suite] of verifies) expect(suite).toContain(`(${/onSubmit: \((\w+)\)/.exec(suite)![1]}, ${bornes})`);
+});
+
+it('chaque champ en centimètres se lit comme il se vérifie : même zéro, même seuil, et jamais en mètres', () => {
+  const s = fs.readFileSync(path.join(__dirname, '../src/screens/ResultScreen.tsx'), 'utf8');
+  const verifies = [...s.matchAll(/verifierCentimetres\(([^\n]*)\),\n([\s\S]{0,260})/g)];
+  expect(verifies.length).toBeGreaterThan(3);
+  for (const [, dit, suite] of verifies) {
+    const reglages = /\{.*\}/.exec(dit)?.[0];
+    expect(suite).toContain(`lireCentimetres(${/onSubmit: \((\w+)\)/.exec(suite)![1]}${reglages ? `, ${reglages}` : ''})`);
+  }
 });
