@@ -13,8 +13,11 @@
  */
 import type { Palette } from '../theme';
 
-/** Le rouge du plan imprimé : celui du papier, quel que soit le thème. */
-export const ENCRE_ELEC = '#D7263D';
+/**
+ * Le rouge du plan imprimé : celui du papier, quel que soit le thème. Un cran
+ * sous le #D7263D d'origine : sur les sols teintés, ses petits mots tombaient à 4,1:1.
+ */
+export const ENCRE_ELEC = '#CB2038';
 
 /** Le rouge à l'écran : plus clair sur un fond sombre, pour se lire autant. */
 export function encreElectrique(c: Palette): string {

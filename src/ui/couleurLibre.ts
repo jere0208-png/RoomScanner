@@ -109,6 +109,19 @@ export function hexVersHsv(hex: string): Hsv {
   return rgb ? rgbVersHsv(rgb) : { h: 0, s: 0, v: 1 };
 }
 
+/** Le contraste de deux teintes, comme le compte l'accessibilité : 4,5 pour un mot, 3 pour un trait. */
+export function contraste(a: string, b: string): number {
+  const clarte = (h: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const v = parseInt(h.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl + 0.05;
+  };
+  const [x, y] = [clarte(a), clarte(b)];
+  return Math.max(x, y) / Math.min(x, y);
+}
+
 /** Une teinte foncée (luminance perçue) : ce qui se pose dessus s'écrit en blanc. */
 export function estSombre(hex: string): boolean {
   const c = hexVersRgb(hex);

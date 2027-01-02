@@ -23,6 +23,7 @@ import { seCommande } from '../src/geometry/electrical';
 import { useScanStore } from '../src/store/scanStore';
 import type { Fixture } from '../src/geometry/electrical';
 import type { WallSeg } from '../src/geometry/floorplan';
+import { ENCRE_ELEC } from '../src/ui/encreElec';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -142,7 +143,7 @@ describe('le lien sur le papier', () => {
     // électrique. (Le filet qui servait de témoin a quitté le plan : posé
     // contre son mur comme chez l'architecte, le symbole n'en a plus.)
     const n2 = (v: number) => (Math.round(v * 100) / 100).toString();
-    const rgb = [1, 3, 5].map((i) => n2(parseInt('#D7263D'.slice(i, i + 2), 16) / 255)).join(' ');
+    const rgb = [1, 3, 5].map((i) => n2(parseInt(ENCRE_ELEC.slice(i, i + 2), 16) / 255)).join(' ');
     const filet = src.indexOf(`${rgb} RG 0.9 w`);
     expect(lien).toBeGreaterThanOrEqual(0);
     expect(filet).toBeGreaterThanOrEqual(0);

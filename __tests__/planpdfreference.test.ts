@@ -42,10 +42,11 @@ it('donne les dimensions de chaque pièce', () => {
   expect(flux(DEUX.walls, DEUX.rooms, true)).toMatch(/\(\d,\d\d . \d,\d\d m\) Tj/);
 });
 
-it('teinte les pièces d’un particulier, laisse blanc le dossier de chantier', () => {
+// Le dossier de chantier aussi, depuis la demande du patron du 02/01/2027.
+it('teinte les pièces, chez un particulier comme au dossier de chantier', () => {
   for (const nom of ['Chambre', 'Cuisine']) {
     const teinte = pdfRgb(pastelDeLaPiece(nom, null));
     expect(flux(DEUX.walls, DEUX.rooms, true)).toContain(teinte);
-    expect(flux(DEUX.walls, DEUX.rooms, false)).not.toContain(teinte);
+    expect(flux(DEUX.walls, DEUX.rooms, false)).toContain(teinte);
   }
 });
