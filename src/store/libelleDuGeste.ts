@@ -318,6 +318,19 @@ function enumerer(objets: readonly ObjectData[]): string {
   return noms.length < 2 ? noms[0] ?? '' : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`;
 }
 
+/** Mis à la place d'un autre, il entre dans son voisin et rien n'y fait : on dit lequel. */
+export function direSurQuoiIlDepasse(o: ObjectData, eux: readonly ObjectData[]): void {
+  if (eux.length === 0) return;
+  const lui = enumerer([o]);
+  const le = o.nom ? 'le' : { posés: 'les', posées: 'les', posée: 'la' }[accorder('posé', nomDuMeuble(o))] ?? 'le';
+  astuce(`${lui.charAt(0).toUpperCase()}${lui.slice(1)} dépasse${le === 'les' ? 'nt' : ''} sur ${enumerer(eux)}. Glissez-${le} ailleurs.`, { icone: 'meubles', famille: 'historique' });
+}
+/** La baignoire du catalogue n'entrait pas : on a pris plus court, et on le dit. */
+export function direPlusCourte(voulu: Pick<CatalogItem, 'w'>, pris: Pick<CatalogItem, 'w'>): void {
+  const m = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+  astuce(`Baignoire de ${m(pris.w)} : ${m(voulu.w)} ne tenait pas.`, { icone: 'meubles', famille: 'historique' });
+}
+
 /** Lâché sur une étagère qui n'a pas sa place, il n'a pas bougé : on dit pourquoi. */
 export function direQueCestPlein(o: ObjectData, plein: ObjectData): void {
   const nom = (x: ObjectData) => (x.nom ? `« ${x.nom} »` : nomDuMeuble(x));

@@ -114,6 +114,8 @@ import {
   pushOutOfObjects,
   separerMeubles,
   glisseDessous,
+  meublesQuiSeChevauchent,
+  toFootprint,
   castToWall,
   pushOutOfWalls,
   nearestOnRing,
@@ -267,7 +269,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direQueCestPlein, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSurQuoiIlDepasse, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -5721,9 +5723,10 @@ export interface ScanState {
   /**
    * CE N'EST PAS CE MEUBLE-LÀ — remplacé par un meuble du catalogue, à la
    * même place et dans le même sens. Un meuble RELEVÉ garde ses cotes (c'est
-   * la mesure) ; un meuble du catalogue prend celles du nouveau.
+   * la mesure) ; un meuble du catalogue prend celles du nouveau. `tour` : de
+   * combien il pivote sur place (radians), pour la baignoire qui cherche la sienne.
    */
-  remplacerMeuble: (id: string, item: CatalogItem) => void;
+  remplacerMeuble: (id: string, item: CatalogItem, tour?: number) => void;
   /** Pose en une fois ce que « Normes auto » propose. */
   poserDAuto: (
     fixtures: Fixture[],
@@ -6844,6 +6847,47 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (!copies) return null;
     copies.forEach((c, i) => ajouterLaCopie(siens[i], c, duMemeEtage(get(), siens[i]), sol));
     return copies.map((c) => c.id);
+  };
+
+  /** Les meubles où celui-ci entre. Ce qu'il porte et ce qui va avec lui n'en sont pas. */
+  const mordusPar = (st: Pick<ScanState, 'objects' | 'walls'>, id: string): ObjectData[] => {
+    const moi = st.objects.find((o) => o.id === id);
+    if (!moi) return [];
+    const sol = solSous(st as ScanState, moi);
+    const autres = st.objects.filter((o) => o.id !== id && o.roomId === moi.roomId && bainDe(o, st.objects)?.id !== id && porteurDe(o, st.objects, sol)?.id !== id);
+    const boites = [moi, ...autres].map((o) => {
+      const f = toFootprint(o);
+      return { ...f, id: o.id, category: o.category, y0: f.yCenter - f.height / 2, y1: f.yCenter + f.height / 2 };
+    });
+    const eux = new Set(meublesQuiSeChevauchent(boites).filter((p) => p.includes(id)).flat());
+    return autres.filter((o) => eux.has(o.id));
+  };
+
+  /**
+   * LA BAIGNOIRE QUI TIENT À LA PLACE DE LA DOUCHE — superviseur compréhension,
+   * 02/01/2027 : 1,70 m de baignoire entraient de 7 cm dans le WC de l'exemple.
+   * Comme sur le chantier : on la tourne contre l'autre mur de l'angle, sinon on
+   * la prend plus courte (1,60, 1,50, 1,40 m, celles du commerce). Essayé sur une
+   * copie du plan. Rien : elle tient telle quelle, ou rien n'y fait.
+   */
+  const leBainQuiTient = (id: string, item: CatalogItem): { item: CatalogItem; tour: number } | null => {
+    if (item.category !== 'bathtub') return null;
+    const portes = (st: ScanState) => meublesQuiBloquent(battantsDesPortes(st.openings, st.walls, st.rooms), st.objects.filter((o) => o.id === id), solDesMurs(st.walls)).size;
+    const avant = portes(get());
+    const tient = (x: CatalogItem, tour: number) => {
+      const la = simuler((st) => st.remplacerMeuble(id, x, tour));
+      const o = la?.objects.find((b) => b.id === id);
+      if (!la || !o || mordusPar(la, id).length > 0 || portes(la) > avant) return false;
+      // Tournée, elle garde son dos au mur.
+      const dos = { x: -o.transform[2], z: o.transform[0] };
+      return tour === 0 || (castToWall({ x: o.transform[12], z: o.transform[14] }, dos, la.walls) ?? 9) < o.depth / 2 + 0.15;
+    };
+    for (const w of [item.w, ...(/^baignoire/.test(item.key) ? [1.6, 1.5, 1.4].filter((l) => l < item.w) : [])])
+      for (const tour of [0, Math.PI / 2, -Math.PI / 2]) {
+        const x = w === item.w ? item : { ...item, w };
+        if (tient(x, tour)) return x === item && tour === 0 ? null : { item: x, tour };
+      }
+    return null;
   };
 
   /** LA COPIE D'UN MEUBLE, et ce qui vient avec lui. Null : la pièce n'a pas de place pour elle. */
@@ -16474,13 +16518,23 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       scanné (c'est la mesure), celles du catalogue sinon (et son dessous :
       un meuble bas remplacé par un meuble haut monte au mur).
     */
-    remplacerMeuble: (id, item) => {
+    remplacerMeuble: (id, voulu, tour) => {
       const st = get();
       const o = st.objects.find((x) => x.id === id);
       if (!o || !sontFinis(o.transform[12], o.transform[14])) return;
-      pushHistory(`remplacer:${id}`);
       const releve = !o.modele;
-      const t = [...o.transform];
+      if (tour === undefined && !releve && !essaiABlanc) {
+        const place = leBainQuiTient(id, voulu);
+        if (place) {
+          get().remplacerMeuble(id, place.item, place.tour);
+          if (place.item !== voulu) direPlusCourte(voulu, place.item);
+          return;
+        }
+      }
+      const item = voulu;
+      const deja = new Set(mordusPar(st, id).map((x) => x.id));
+      pushHistory(`remplacer:${id}`);
+      const t = [...(tour ? meubleTourne(o, Math.atan2(o.transform[2], o.transform[0]) + tour)! : o).transform];
       let { width, depth, height } = o;
       if (!releve) {
         const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === o.roomId)) ?? st.niveauCourant);
@@ -16528,6 +16582,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const tablee = neuf.category === 'table' ? tableeDe(o, st.objects) : null;
       get().rangerMeuble(id, t[12], t[14], undefined, true, tablee?.chaises.map((c) => c.id));
       get().suivreLaTable(tablee, `remplacer:${id}`);
+      if (!essaiABlanc) direSurQuoiIlDepasse(get().objects.find((x) => x.id === id)!, mordusPar(get(), id).filter((x) => !deja.has(x.id)));
     },
 
     removeObject: (id) => {
